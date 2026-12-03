@@ -9,12 +9,12 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-func TestProjectID(t *testing.T) {
+func TestResolveProjectID(t *testing.T) {
 	t.Run("on GCE", func(t *testing.T) {
 		const expected = "foo"
 		withOnGCE(t, true)
 		withMetadataProjectID(t, expected, nil)
-		actual, ok := ProjectID()
+		actual, ok := ResolveProjectID(t.Context())
 		assert.Assert(t, ok)
 		assert.Equal(t, expected, actual)
 	})
@@ -23,7 +23,7 @@ func TestProjectID(t *testing.T) {
 		const expected = "foo"
 		withOnGCE(t, false)
 		withGoogleDefaultCredentials(t, &google.Credentials{ProjectID: expected}, nil)
-		actual, ok := ProjectID()
+		actual, ok := ResolveProjectID(t.Context())
 		assert.Assert(t, ok)
 		assert.Equal(t, expected, actual)
 	})
@@ -31,18 +31,18 @@ func TestProjectID(t *testing.T) {
 	t.Run("missing default credentials", func(t *testing.T) {
 		withOnGCE(t, false)
 		withGoogleDefaultCredentials(t, nil, fmt.Errorf("not found"))
-		actual, ok := ProjectID()
+		actual, ok := ResolveProjectID(t.Context())
 		assert.Assert(t, !ok)
 		assert.Equal(t, "", actual)
 	})
 }
 
-func TestServiceAccount(t *testing.T) {
+func TestResolveServiceAccount(t *testing.T) {
 	t.Run("on GCE", func(t *testing.T) {
 		const expected = "foo@bar.iam.gserviceaccount.com"
 		withOnGCE(t, true)
 		withMetadataEmail(t, "default", expected, nil)
-		actual, ok := ServiceAccount()
+		actual, ok := ResolveServiceAccount(t.Context())
 		assert.Assert(t, ok)
 		assert.Equal(t, expected, actual)
 	})
@@ -53,7 +53,7 @@ func TestServiceAccount(t *testing.T) {
 		withGoogleDefaultCredentials(t, &google.Credentials{
 			JSON: []byte(fmt.Sprintf(`{"type":"service_account","client_email":"%s"}`, expected)),
 		}, nil)
-		actual, ok := ServiceAccount()
+		actual, ok := ResolveServiceAccount(t.Context())
 		assert.Assert(t, ok)
 		assert.Equal(t, expected, actual)
 	})
@@ -63,7 +63,7 @@ func TestServiceAccount(t *testing.T) {
 		withGoogleDefaultCredentials(t, &google.Credentials{
 			JSON: []byte(`{"type":"user","client_email":"foo@example.com"}`),
 		}, nil)
-		actual, ok := ServiceAccount()
+		actual, ok := ResolveServiceAccount(t.Context())
 		assert.Assert(t, !ok)
 		assert.Equal(t, "", actual)
 	})
@@ -71,7 +71,7 @@ func TestServiceAccount(t *testing.T) {
 	t.Run("missing default credentials", func(t *testing.T) {
 		withOnGCE(t, false)
 		withGoogleDefaultCredentials(t, nil, fmt.Errorf("not found"))
-		actual, ok := ServiceAccount()
+		actual, ok := ResolveServiceAccount(t.Context())
 		assert.Assert(t, !ok)
 		assert.Equal(t, "", actual)
 	})
@@ -79,7 +79,7 @@ func TestServiceAccount(t *testing.T) {
 	t.Run("invalid default credentials", func(t *testing.T) {
 		withOnGCE(t, false)
 		withGoogleDefaultCredentials(t, &google.Credentials{JSON: []byte(`foo`)}, nil)
-		actual, ok := ServiceAccount()
+		actual, ok := ResolveServiceAccount(t.Context())
 		assert.Assert(t, !ok)
 		assert.Equal(t, "", actual)
 	})

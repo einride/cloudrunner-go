@@ -31,7 +31,7 @@ func TestStart(t *testing.T) {
 		actual = config
 		return nil
 	})
-	err := Start(input)
+	err := Start(t.Context(), input)
 	assert.NilError(t, err)
 	assert.DeepEqual(t, expected, actual, cmpopts.IgnoreUnexported(profiler.Config{}))
 }

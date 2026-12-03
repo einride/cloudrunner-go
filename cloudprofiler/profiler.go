@@ -1,6 +1,7 @@
 package cloudprofiler
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -26,13 +27,13 @@ type Config struct {
 }
 
 // Start the profiler according to the provided Config.
-func Start(config Config) error {
+func Start(ctx context.Context, config Config) error {
 	if !config.Enabled {
 		return nil
 	}
 
 	var cloudConfig cloudruntime.Config
-	if err := cloudConfig.Autodetect(); err != nil { //nolint:staticcheck // SA1019: TODO migrate to Config.Resolve
+	if err := cloudConfig.Resolve(ctx); err != nil {
 		return fmt.Errorf("start profiler: %w", err)
 	}
 

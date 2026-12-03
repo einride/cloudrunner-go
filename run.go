@@ -84,7 +84,7 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 	if err := config.Load(); err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
-	if err := run.config.Runtime.Autodetect(); err != nil { //nolint:staticcheck // SA1019: TODO migrate to Config.Resolve
+	if err := run.config.Runtime.Resolve(ctx); err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
 	if *validate {
@@ -124,7 +124,7 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 				"or set SERVICE_VERSION for builds without VCS info",
 		)
 	}
-	if err := cloudprofiler.Start(run.config.Profiler); err != nil {
+	if err := cloudprofiler.Start(ctx, run.config.Profiler); err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
 	resource, err := cloudotel.NewResourceWithConfig(ctx, run.config.Resource)
