@@ -23,6 +23,9 @@ type TraceExporterConfig struct {
 }
 
 // StartTraceExporter starts the OpenTelemetry Cloud Trace exporter.
+//
+// It also installs the OpenCensus trace bridge. The bridge is deprecated, since OpenCensus is archived,
+// and will be removed. Migrate instrumentation to OpenTelemetry.
 func StartTraceExporter(
 	ctx context.Context,
 	exporterConfig TraceExporterConfig,
