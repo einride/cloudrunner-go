@@ -26,7 +26,10 @@ type MetricExporterConfig struct {
 	Interval               time.Duration `default:"60s"`
 	RuntimeInstrumentation bool          `onGCE:"true"`
 	HostInstrumentation    bool          `onGCE:"true"`
-	OpenCensusProducer     bool          `default:"false"`
+	// OpenCensusProducer enables export of OpenCensus metrics via the OpenTelemetry bridge.
+	//
+	// Deprecated: OpenCensus is archived. Migrate instrumentation to OpenTelemetry.
+	OpenCensusProducer bool `default:"false"`
 	// DropMetrics is a list of metric names to drop. Supports wildcards (e.g., "http.client.*").
 	// This can be used to reduce cost and cardinality by excluding unwanted metrics.
 	DropMetrics []string
