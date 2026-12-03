@@ -1,11 +1,8 @@
 package cloudrunner
 
 import (
-	"context"
-
 	"go.einride.tech/cloudrunner/cloudconfig"
 	"go.einride.tech/cloudrunner/cloudotel"
-	"go.einride.tech/cloudrunner/cloudtrace" //nolint:staticcheck // SA1019: internal use of deprecated package
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 )
@@ -40,19 +37,6 @@ func WithOptions(options []Option) Option {
 func WithGRPCServerOptions(grpcServerOptions ...grpc.ServerOption) Option {
 	return func(run *runContext) {
 		run.grpcServerOptions = append(run.grpcServerOptions, grpcServerOptions...)
-	}
-}
-
-// WithTraceHook configures the run context with a trace hook.
-//
-// Deprecated: As per https://docs.cloud.google.com/trace/docs/trace-log-integration
-// the project specific cloud logging trace format is now considered legacy
-// and the new format is the same as what this function was doing. Will be removed
-// in a future update.
-func WithTraceHook(traceHook func(context.Context, cloudtrace.Context) context.Context) Option {
-	return func(run *runContext) {
-		run.useLegacyTracing = true
-		run.traceMiddleware.TraceHook = traceHook
 	}
 }
 
