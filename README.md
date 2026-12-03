@@ -114,7 +114,6 @@ cloudrunner    METRICEXPORTER_ENABLED                   bool                    
 cloudrunner    METRICEXPORTER_INTERVAL                  time.Duration                60s                    
 cloudrunner    METRICEXPORTER_RUNTIMEINSTRUMENTATION    bool                                                true
 cloudrunner    METRICEXPORTER_HOSTINSTRUMENTATION       bool                                                true
-cloudrunner    METRICEXPORTER_OPENCENSUSPRODUCER        bool                         false                  
 cloudrunner    METRICEXPORTER_DROPMETRICS               []string                                            
 cloudrunner    RESOURCE_ALLOWPARTIALRESOURCE            bool                                                
 cloudrunner    RESOURCE_ALLOWSCHEMAURLCONFLICT          bool                                                
