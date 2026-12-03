@@ -1,6 +1,7 @@
 package cloudruntime
 
 import (
+	"runtime/debug"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -46,6 +47,45 @@ func TestServiceVersion(t *testing.T) {
 			}
 			setServiceVersion(t, tt.linkerFlag)
 			version, ok := ServiceVersion()
+			assert.DeepEqual(t, tt.want, result{Version: version, OK: ok})
+		})
+	}
+}
+
+func TestVersionFromBuildSettings(t *testing.T) {
+	type result struct {
+		Version string
+		OK      bool
+	}
+	for _, tt := range []struct {
+		name     string
+		settings []debug.BuildSetting
+		want     result
+	}{
+		{
+			name: "clean",
+			settings: []debug.BuildSetting{
+				{Key: "vcs.revision", Value: "abc123"},
+				{Key: "vcs.modified", Value: "false"},
+			},
+			want: result{Version: "abc123", OK: true},
+		},
+		{
+			name: "dirty",
+			settings: []debug.BuildSetting{
+				{Key: "vcs.revision", Value: "abc123"},
+				{Key: "vcs.modified", Value: "true"},
+			},
+			want: result{Version: "abc123-dirty", OK: true},
+		},
+		{
+			name:     "no revision",
+			settings: []debug.BuildSetting{{Key: "vcs.modified", Value: "true"}},
+			want:     result{},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			version, ok := versionFromBuildSettings(tt.settings)
 			assert.DeepEqual(t, tt.want, result{Version: version, OK: ok})
 		})
 	}
