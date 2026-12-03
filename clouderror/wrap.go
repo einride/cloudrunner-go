@@ -49,6 +49,9 @@ func WrapTransientCaller(err error, msg string, caller Caller) error {
 		return &wrappedStatusError{status: status.New(codes.Canceled, msg), err: err, caller: caller}
 	case errors.Is(err, syscall.ECONNRESET):
 		return &wrappedStatusError{status: status.New(codes.Unavailable, msg), err: err, caller: caller}
+	// TODO: Remove once go.mod requires Go 1.27. From Go 1.27, x/net/http2 hands requests to net/http, whose
+	// GOAWAY error type is internal, so this case only matches builds with the http2legacy tag.
+	// See https://github.com/golang/go/issues/74578.
 	//nolint:staticcheck // SA1019: this has been deprecated in https://github.com/golang/go/issues/78064
 	case errors.As(err, &http2.GoAwayError{}):
 		return &wrappedStatusError{status: status.New(codes.Unavailable, msg), err: err, caller: caller}
