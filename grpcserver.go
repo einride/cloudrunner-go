@@ -22,13 +22,11 @@ func NewGRPCServer(ctx context.Context, opts ...grpc.ServerOption) *grpc.Server 
 	serverOptions = append(serverOptions,
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(
-			run.loggerMiddleware.GRPCUnaryServerInterceptor,        // adds context logger
-			run.otelTraceMiddleware.GRPCServerUnaryInterceptor,     // needs the context logger
+			run.otelTraceMiddleware.GRPCServerUnaryInterceptor,
 			run.requestLoggerMiddleware.GRPCUnaryServerInterceptor, // needs to run after trace
 			run.serverMiddleware.GRPCUnaryServerInterceptor,        // needs to run after request logger
 		),
 		grpc.ChainStreamInterceptor(
-			run.loggerMiddleware.GRPCStreamServerInterceptor,
 			run.otelTraceMiddleware.GRPCStreamServerInterceptor,
 			run.requestLoggerMiddleware.GRPCStreamServerInterceptor,
 			run.serverMiddleware.GRPCStreamServerInterceptor,

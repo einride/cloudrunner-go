@@ -13,10 +13,7 @@ import (
 	gcppropagator "github.com/GoogleCloudPlatform/opentelemetry-operations-go/propagator" //nolint:staticcheck // SA1019: pending removal
 	"go.einride.tech/cloudrunner/cloudpubsub"
 	"go.einride.tech/cloudrunner/cloudstream"
-	"go.einride.tech/cloudrunner/cloudzap" //nolint:staticcheck // SA1019: internal use of deprecated package pending removal
 	"go.opentelemetry.io/otel/propagation"
-	"go.opentelemetry.io/otel/trace"
-	"go.uber.org/zap" //nolint:gomodguard // legacy zap dependency for trace middleware
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -57,7 +54,6 @@ func (i *TraceMiddleware) GRPCServerUnaryInterceptor(
 	}
 	carrier := propagation.HeaderCarrier(md)
 	ctx = i.propagator.Extract(ctx, carrier)
-	ctx = i.withLogTracing(ctx, trace.SpanContextFromContext(ctx))
 	return handler(ctx, req)
 }
 
@@ -75,7 +71,6 @@ func (i *TraceMiddleware) GRPCStreamServerInterceptor(
 	ctx := ss.Context()
 	carrier := propagation.HeaderCarrier(md)
 	ctx = i.propagator.Extract(ctx, carrier)
-	ctx = i.withLogTracing(ctx, trace.SpanContextFromContext(ctx))
 	return handler(srv, cloudstream.NewContextualServerStream(ctx, ss))
 }
 
@@ -103,36 +98,6 @@ func (i *TraceMiddleware) PubsubTraceExtractor(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// HTTPServer provides middleware for HTTP servers.
-// It reads the span context already extracted by otelhttp and wires it into
-// structured logging. Must run after otelhttp.NewHandler in the middleware chain.
-//
-// Deprecated: It only feeds the deprecated TraceHook and the deprecated cloudzap context logger.
-// cloudslog.Handler adds trace fields from the OpenTelemetry span context to log entries, so no
-// middleware is needed.
-func (i *TraceMiddleware) HTTPServer(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := i.withLogTracing(r.Context(), trace.SpanContextFromContext(r.Context()))
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
-}
-
-func (i *TraceMiddleware) withLogTracing(ctx context.Context, spanCtx trace.SpanContext) context.Context {
-	fields := make([]zap.Field, 0, 3)
-	//nolint:staticcheck // SA1019: deprecated, pending removal
-	fields = append(fields, cloudzap.Trace(spanCtx.TraceID().String()))
-	if spanCtx.SpanID().String() != "" {
-		//nolint:staticcheck // SA1019: deprecated, pending removal
-		fields = append(fields, cloudzap.SpanID(spanCtx.SpanID().String()))
-	}
-	if spanCtx.IsSampled() {
-		//nolint:staticcheck // SA1019: deprecated, pending removal
-		fields = append(fields, cloudzap.TraceSampled(spanCtx.IsSampled()))
-	}
-	//nolint:staticcheck // SA1019: deprecated, pending removal
-	return cloudzap.WithLoggerFields(ctx, fields...)
 }
 
 func propagatePubsubTracing(ctx context.Context, r *http.Request) context.Context {
