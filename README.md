@@ -102,7 +102,7 @@ cloudrunner    RUNTIME_SERVICEACCOUNT                   string
 cloudrunner    SERVICE_VERSION                          string                                              
 cloudrunner    ENABLE_PUBSUB_TRACING                    bool                                                
 cloudrunner    LOGGER_DEVELOPMENT                       bool                         true                   false
-cloudrunner    LOGGER_LEVEL                             zapcore.Level                debug                  info
+cloudrunner    LOGGER_LEVEL                             slog.Level                   debug                  info
 cloudrunner    LOGGER_REPORTERRORS                      bool                                                true
 cloudrunner    PROFILER_ENABLED                         bool                                                true
 cloudrunner    PROFILER_MUTEXPROFILING                  bool                                                
