@@ -131,7 +131,7 @@ cloudrunner    REQUESTLOGGER_CODETOLEVEL                map[codes.Code]slog.Leve
 cloudrunner    REQUESTLOGGER_STATUSTOLEVEL              map[int]slog.Level                                  
 cloudrunner    REQUESTLOGGER_PROPAGATEERRORROOTCAUSE    bool                                                
 
-Build-time configuration of grpc-server:
+Build-time configuration of grpc-server (deprecated):
 
 LDFLAG                                                     TYPE      VALUE
 go.einride.tech/cloudrunner/cloudruntime.serviceVersion    string

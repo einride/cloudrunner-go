@@ -17,6 +17,10 @@ var serviceVersion string
 // Example:
 //
 //	go build -ldflags="-X 'go.einride.tech/cloudrunner/cloudruntime.serviceVersion=v1.0.0'"
+//
+// Deprecated: The linker flag will be removed. Remove it from builds: go build embeds the VCS revision, which
+// [ServiceVersion] uses instead. Builds without VCS information, such as Docker builds that copy the sources
+// without .git, should set the SERVICE_VERSION environment variable.
 func ServiceVersionFromLinkerFlags() string {
 	return serviceVersion
 }
@@ -41,13 +45,15 @@ func ServiceVersionFromBuildInfo() (string, bool) {
 // - the go.einride.tech/cloudrunner/cloudruntime.serviceVersion variable (must be set at build-time)
 // - the "K_REVISION" environment variable
 // - no version.
+//
+// The linker flag and the "K_REVISION" fallback are deprecated and will be removed. After that, the version is
+// taken from "SERVICE_VERSION" or the build info.
 func ServiceVersion() (string, bool) {
-	// TODO: Remove support for everything except version from build info.
 	if serviceVersionFromEnv, ok := os.LookupEnv("SERVICE_VERSION"); ok {
 		return serviceVersionFromEnv, ok
 	}
-	if ServiceVersionFromLinkerFlags() != "" {
-		return ServiceVersionFromLinkerFlags(), true
+	if serviceVersion != "" {
+		return serviceVersion, true
 	}
 	if version, ok := ServiceVersionFromBuildInfo(); ok {
 		return version, true
