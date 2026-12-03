@@ -3,18 +3,10 @@ package cloudrunner
 import (
 	"go.einride.tech/cloudrunner/cloudconfig"
 	"google.golang.org/grpc"
-	"google.golang.org/protobuf/proto"
 )
 
 // Option provides optional configuration for a run context.
 type Option func(*runContext)
-
-// WithRequestLoggerMessageTransformer configures the request logger with a message transformer.
-//
-// Deprecated: This was historically used for redaction. All proto messages are now automatically redacted.
-func WithRequestLoggerMessageTransformer(func(proto.Message) proto.Message) Option {
-	return func(*runContext) {}
-}
 
 // WithConfig configures an additional config struct to be loaded.
 func WithConfig(name string, config any) Option {
