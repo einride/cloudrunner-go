@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	metricexporter "github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric" //nolint:staticcheck // SA1019: pending OTLP migration
@@ -12,7 +11,6 @@ import (
 	hostinstrumentation "go.opentelemetry.io/contrib/instrumentation/host"
 	runtimeinstrumentation "go.opentelemetry.io/contrib/instrumentation/runtime"
 	"go.opentelemetry.io/otel"
-	ocbridge "go.opentelemetry.io/otel/bridge/opencensus"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 )
@@ -23,10 +21,6 @@ type MetricExporterConfig struct {
 	Interval               time.Duration `default:"60s"`
 	RuntimeInstrumentation bool          `onGCE:"true"`
 	HostInstrumentation    bool          `onGCE:"true"`
-	// OpenCensusProducer enables export of OpenCensus metrics via the OpenTelemetry bridge.
-	//
-	// Deprecated: OpenCensus is archived. Migrate instrumentation to OpenTelemetry.
-	OpenCensusProducer bool `default:"false"`
 	// DropMetrics is a list of metric names to drop. Supports wildcards (e.g., "http.client.*").
 	// This can be used to reduce cost and cardinality by excluding unwanted metrics.
 	DropMetrics []string
@@ -56,9 +50,6 @@ func StartMetricExporter(
 	}
 	readerOpts := []sdkmetric.PeriodicReaderOption{
 		sdkmetric.WithInterval(exporterConfig.Interval),
-	}
-	if exporterConfig.OpenCensusProducer {
-		readerOpts = append(readerOpts, sdkmetric.WithProducer(ocbridge.NewMetricProducer()))
 	}
 	reader := sdkmetric.NewPeriodicReader(exporter, readerOpts...)
 	views := make([]sdkmetric.View, 0, len(exporterConfig.DropMetrics))
@@ -94,13 +85,6 @@ func StartMetricExporter(
 		}
 	}
 	return shutdown, nil
-}
-
-func isUnsupportedSamplerErr(err error) bool {
-	if err == nil {
-		return false
-	}
-	return strings.Contains(err.Error(), "unsupported sampler")
 }
 
 func dropMetricView(name string) sdkmetric.View {
