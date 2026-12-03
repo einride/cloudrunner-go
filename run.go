@@ -20,7 +20,6 @@ import (
 	"go.einride.tech/cloudrunner/cloudruntime"
 	"go.einride.tech/cloudrunner/cloudserver"
 	"go.einride.tech/cloudrunner/cloudslog"
-	"go.einride.tech/cloudrunner/cloudzap" //nolint:staticcheck // SA1019: internal use of deprecated package pending removal
 	"google.golang.org/grpc"
 )
 
@@ -29,7 +28,7 @@ type runConfig struct {
 	// Runtime contains runtime config.
 	Runtime cloudruntime.Config
 	// Logger contains logger config.
-	Logger cloudzap.LoggerConfig //nolint:staticcheck // SA1019: deprecated, pending removal
+	Logger loggerConfig
 	// Profiler contains profiler config.
 	Profiler cloudprofiler.Config
 	// TraceExporter contains trace exporter config.
@@ -44,6 +43,16 @@ type runConfig struct {
 	Client cloudclient.Config
 	// RequestLogger contains request logging config.
 	RequestLogger cloudrequestlog.Config
+}
+
+// loggerConfig configures the default slog logger.
+type loggerConfig struct {
+	// Development indicates if the logger should output human-readable output for development.
+	Development bool `default:"true" onGCE:"false"`
+	// Level indicates which log level the logger should output at.
+	Level slog.Level `default:"debug" onGCE:"info"`
+	// ReportErrors indicates if error reports should be logged for errors.
+	ReportErrors bool `onGCE:"true"`
 }
 
 // Run a service.
@@ -99,7 +108,7 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 	slog.SetDefault(slog.New(cloudslog.NewHandler(cloudslog.LoggerConfig{
 		ProjectID:             run.config.Runtime.ProjectID,
 		Development:           run.config.Logger.Development,
-		Level:                 cloudzap.LevelToSlog(run.config.Logger.Level), //nolint:staticcheck // SA1019: deprecated
+		Level:                 run.config.Logger.Level,
 		ProtoMessageSizeLimit: run.config.RequestLogger.MessageSizeLimit,
 		ReportErrors:          run.config.Logger.ReportErrors,
 	})))
