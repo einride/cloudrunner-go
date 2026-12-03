@@ -25,18 +25,34 @@ func ServiceVersionFromLinkerFlags() string {
 	return serviceVersion
 }
 
-// ServiceVersionFromBuildInfo returns the VCS revision from the embedded build info.
+// ServiceVersionFromBuildInfo returns the VCS revision from the embedded build info,
+// with a "-dirty" suffix when the build had uncommitted changes.
 func ServiceVersionFromBuildInfo() (string, bool) {
 	buildInfo, ok := debug.ReadBuildInfo()
 	if !ok {
 		return "", false
 	}
-	for _, setting := range buildInfo.Settings {
-		if setting.Key == "vcs.revision" {
-			return setting.Value, true
+	return versionFromBuildSettings(buildInfo.Settings)
+}
+
+func versionFromBuildSettings(settings []debug.BuildSetting) (string, bool) {
+	var revision string
+	var modified bool
+	for _, setting := range settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value == "true"
 		}
 	}
-	return "", false
+	if revision == "" {
+		return "", false
+	}
+	if modified {
+		return revision + "-dirty", true
+	}
+	return revision, true
 }
 
 // ServiceVersion returns the service version of the current runtime.
