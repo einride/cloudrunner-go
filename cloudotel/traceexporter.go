@@ -9,7 +9,6 @@ import (
 	gcppropagator "github.com/GoogleCloudPlatform/opentelemetry-operations-go/propagator"     //nolint:staticcheck // SA1019: pending removal
 	"go.einride.tech/cloudrunner/cloudruntime"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/bridge/opencensus"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -23,9 +22,6 @@ type TraceExporterConfig struct {
 }
 
 // StartTraceExporter starts the OpenTelemetry Cloud Trace exporter.
-//
-// It also installs the OpenCensus trace bridge. The bridge is deprecated, since OpenCensus is archived,
-// and will be removed. Migrate instrumentation to OpenTelemetry.
 func StartTraceExporter(
 	ctx context.Context,
 	exporterConfig TraceExporterConfig,
@@ -63,7 +59,6 @@ func StartTraceExporter(
 		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(exporterConfig.SampleProbability))),
 	)
 	otel.SetTracerProvider(tracerProvider)
-	opencensus.InstallTraceBridge()
 	cleanup := func(ctx context.Context) error {
 		if err := tracerProvider.ForceFlush(ctx); err != nil {
 			return fmt.Errorf("error shutting down trace exporter: %v", err)
