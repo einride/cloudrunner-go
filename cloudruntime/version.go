@@ -43,6 +43,7 @@ func ServiceVersionFromBuildInfo() (string, bool) {
 // The service version is taken from, in order of precedence:
 // - the "SERVICE_VERSION" environment variable
 // - the go.einride.tech/cloudrunner/cloudruntime.serviceVersion variable (must be set at build-time)
+// - the VCS revision from the embedded build info
 // - the "K_REVISION" environment variable
 // - no version.
 //
