@@ -7,36 +7,48 @@ import (
 )
 
 func TestServiceVersion(t *testing.T) {
-	t.Skip("TODO: Migrate fully to debug.BuildInfo")
-	t.Run("SERVICE_VERSION highest priority", func(t *testing.T) {
-		setEnv(t, "SERVICE_VERSION", "foo")
-		setServiceVersion(t, "bar")
-		setEnv(t, "K_REVISION", "baz")
-		actual, ok := ServiceVersion()
-		assert.Assert(t, ok)
-		assert.Equal(t, "foo", actual)
-	})
-
-	t.Run("global variable second highest priority", func(t *testing.T) {
-		setServiceVersion(t, "bar")
-		setEnv(t, "K_REVISION", "baz")
-		actual, ok := ServiceVersion()
-		assert.Assert(t, ok)
-		assert.Equal(t, "bar", actual)
-	})
-
-	t.Run("K_REVISION third highest priority", func(t *testing.T) {
-		setEnv(t, "K_REVISION", "baz")
-		actual, ok := ServiceVersion()
-		assert.Assert(t, ok)
-		assert.Equal(t, "baz", actual)
-	})
-
-	t.Run("no version", func(t *testing.T) {
-		actual, ok := ServiceVersion()
-		assert.Assert(t, !ok)
-		assert.Equal(t, "", actual)
-	})
+	type result struct {
+		Version string
+		OK      bool
+	}
+	for _, tt := range []struct {
+		name       string
+		env        map[string]string
+		linkerFlag string
+		want       result
+	}{
+		{
+			name:       "SERVICE_VERSION first",
+			env:        map[string]string{"SERVICE_VERSION": "foo", "K_REVISION": "baz"},
+			linkerFlag: "bar",
+			want:       result{Version: "foo", OK: true},
+		},
+		{
+			name:       "linker flag second",
+			env:        map[string]string{"K_REVISION": "baz"},
+			linkerFlag: "bar",
+			want:       result{Version: "bar", OK: true},
+		},
+		{
+			// Test binaries carry no VCS build info, so K_REVISION is next.
+			name: "K_REVISION last",
+			env:  map[string]string{"K_REVISION": "baz"},
+			want: result{Version: "baz", OK: true},
+		},
+		{
+			name: "no version",
+			want: result{},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			for key, value := range tt.env {
+				setEnv(t, key, value)
+			}
+			setServiceVersion(t, tt.linkerFlag)
+			version, ok := ServiceVersion()
+			assert.DeepEqual(t, tt.want, result{Version: version, OK: ok})
+		})
+	}
 }
 
 func setServiceVersion(t *testing.T, value string) {
