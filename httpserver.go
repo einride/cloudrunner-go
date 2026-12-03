@@ -24,7 +24,7 @@ func NewHTTPServer(ctx context.Context, handler http.Handler, middlewares ...HTT
 	if !ok {
 		panic("cloudrunner.NewHTTPServer: must be called with a context from cloudrunner.Run")
 	}
-	tracingMiddleware := run.otelTraceMiddleware.HTTPServer
+	tracingMiddleware := run.otelTraceMiddleware.HTTPServer //nolint:staticcheck // SA1019: deprecated, pending removal
 	if run.useLegacyTracing {
 		tracingMiddleware = run.traceMiddleware.HTTPServer
 	}

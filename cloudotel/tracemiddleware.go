@@ -121,6 +121,10 @@ func (i *TraceMiddleware) PubsubTraceExtractor(next http.Handler) http.Handler {
 // HTTPServer provides middleware for HTTP servers.
 // It reads the span context already extracted by otelhttp and wires it into
 // structured logging. Must run after otelhttp.NewHandler in the middleware chain.
+//
+// Deprecated: It only feeds the deprecated TraceHook and the deprecated cloudzap context logger.
+// cloudslog.Handler adds trace fields from the OpenTelemetry span context to log entries, so no
+// middleware is needed.
 func (i *TraceMiddleware) HTTPServer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := i.withLogTracing(r.Context(), trace.SpanContextFromContext(r.Context()))
