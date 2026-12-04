@@ -129,12 +129,7 @@ cloudrunner    CLIENT_RETRY_RETRYABLESTATUSCODES        []codes.Code            
 cloudrunner    REQUESTLOGGER_MESSAGESIZELIMIT           int                                                 1024
 cloudrunner    REQUESTLOGGER_CODETOLEVEL                map[codes.Code]slog.Level                           
 cloudrunner    REQUESTLOGGER_STATUSTOLEVEL              map[int]slog.Level                                  
-cloudrunner    REQUESTLOGGER_PROPAGATEERRORROOTCAUSE    bool                                                
-
-Build-time configuration of grpc-server (deprecated):
-
-LDFLAG                                                     TYPE      VALUE
-go.einride.tech/cloudrunner/cloudruntime.serviceVersion    string
+cloudrunner    REQUESTLOGGER_PROPAGATEERRORROOTCAUSE    bool
 ```
 
 <!-- END usage -->

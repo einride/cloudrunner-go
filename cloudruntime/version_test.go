@@ -13,28 +13,20 @@ func TestServiceVersion(t *testing.T) {
 		OK      bool
 	}
 	for _, tt := range []struct {
-		name       string
-		env        map[string]string
-		linkerFlag string
-		want       result
+		name string
+		env  map[string]string
+		want result
 	}{
 		{
-			name:       "SERVICE_VERSION first",
-			env:        map[string]string{"SERVICE_VERSION": "foo", "K_REVISION": "baz"},
-			linkerFlag: "bar",
-			want:       result{Version: "foo", OK: true},
+			name: "SERVICE_VERSION",
+			env:  map[string]string{"SERVICE_VERSION": "foo", "K_REVISION": "baz"},
+			want: result{Version: "foo", OK: true},
 		},
 		{
-			name:       "linker flag second",
-			env:        map[string]string{"K_REVISION": "baz"},
-			linkerFlag: "bar",
-			want:       result{Version: "bar", OK: true},
-		},
-		{
-			// Test binaries carry no VCS build info, so K_REVISION is next.
-			name: "K_REVISION last",
+			// Test binaries carry no VCS build info.
+			name: "K_REVISION ignored",
 			env:  map[string]string{"K_REVISION": "baz"},
-			want: result{Version: "baz", OK: true},
+			want: result{},
 		},
 		{
 			name: "no version",
@@ -45,7 +37,6 @@ func TestServiceVersion(t *testing.T) {
 			for key, value := range tt.env {
 				setEnv(t, key, value)
 			}
-			setServiceVersion(t, tt.linkerFlag)
 			version, ok := ServiceVersion()
 			assert.DeepEqual(t, tt.want, result{Version: version, OK: ok})
 		})
@@ -89,12 +80,4 @@ func TestVersionFromBuildSettings(t *testing.T) {
 			assert.DeepEqual(t, tt.want, result{Version: version, OK: ok})
 		})
 	}
-}
-
-func setServiceVersion(t *testing.T, value string) {
-	prev := serviceVersion
-	serviceVersion = value
-	t.Cleanup(func() {
-		serviceVersion = prev
-	})
 }
