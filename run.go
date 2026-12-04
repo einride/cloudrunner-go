@@ -112,15 +112,6 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 		ProtoMessageSizeLimit: run.config.RequestLogger.MessageSizeLimit,
 		ReportErrors:          run.config.Logger.ReportErrors,
 	})))
-	//nolint:staticcheck // SA1019: warns about the deprecated linker flag
-	if cloudruntime.ServiceVersionFromLinkerFlags() != "" {
-		slog.WarnContext(
-			ctx,
-			"the cloudruntime.serviceVersion linker flag is deprecated and will be removed: "+
-				"remove it from the build; go build embeds the VCS revision, "+
-				"or set SERVICE_VERSION for builds without VCS info",
-		)
-	}
 	if err := cloudprofiler.Start(ctx, run.config.Profiler); err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
