@@ -8,15 +8,17 @@ import (
 	"strings"
 	"time"
 
-	metricexporter "github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric" //nolint:staticcheck // SA1019: pending OTLP migration
 	"go.einride.tech/cloudrunner/cloudruntime"
 	hostinstrumentation "go.opentelemetry.io/contrib/instrumentation/host"
 	runtimeinstrumentation "go.opentelemetry.io/contrib/instrumentation/runtime"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/oauth"
 )
 
 // MetricExporterConfig configures the metrics exporter.
@@ -30,7 +32,7 @@ type MetricExporterConfig struct {
 	DropMetrics []string
 }
 
-// StartMetricExporter starts the OpenTelemetry Cloud Monitoring exporter.
+// StartMetricExporter starts an OTLP metric exporter that sends to the Google Cloud Telemetry API.
 func StartMetricExporter(
 	ctx context.Context,
 	exporterConfig MetricExporterConfig,
@@ -43,26 +45,28 @@ func StartMetricExporter(
 	if !ok {
 		return nil, fmt.Errorf("start metric exporter: unknown project ID")
 	}
-	// TODO: Migrate to otlpmetricgrpc.
-	// See https://github.com/GoogleCloudPlatform/opentelemetry-operations-go/blob/main/MIGRATION.md.
-	//nolint:staticcheck // SA1019: pending OTLP migration
-	exporter, err := metricexporter.New(
-		metricexporter.WithProjectID(projectID),
+	creds, err := oauth.NewApplicationDefault(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("start metric exporter: %w", err)
+	}
+	exporter, err := otlpmetricgrpc.New(
+		ctx,
+		otlpmetricgrpc.WithEndpoint(telemetryEndpoint),
+		otlpmetricgrpc.WithDialOption(grpc.WithPerRPCCredentials(creds)),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("new metric exporter: %w", err)
 	}
 	readerOpts := []sdkmetric.PeriodicReaderOption{
 		sdkmetric.WithInterval(exporterConfig.Interval),
+		sdkmetric.WithMaxExportBatchSize(telemetryMaxDataPointsPerRequest),
 	}
 	reader := sdkmetric.NewPeriodicReader(exporter, readerOpts...)
 	// Build views for the meter provider.
-	// `net.sock.peer.port`, `net.port.peer` and `http.client_ip are high-cardinality attributes (essentially
-	// one unique value per request) which causes failures when exporting metrics as the request limit
-	// towards GCP is reached (200 time series per request).
+	// `net.sock.peer.port`, `net.port.peer` and `http.client_ip` are high-cardinality attributes (essentially
+	// one unique value per request), which would create a new time series for nearly every request.
 	//
-	// The following views masks these attributes from both otelhttp and otelgrpc so
-	// that metrics can still be exported.
+	// The following views masks these attributes from both otelhttp and otelgrpc.
 	// Based on https://github.com/open-telemetry/opentelemetry-go-contrib/issues/3071#issuecomment-1416137206
 	//
 	// IMPORTANT: a drop view (DropMetrics) and a scope-based attribute mask view are combined into a single
@@ -90,7 +94,7 @@ func StartMetricExporter(
 	}
 	provider := sdkmetric.NewMeterProvider(
 		sdkmetric.WithReader(reader),
-		sdkmetric.WithResource(resource),
+		sdkmetric.WithResource(withProjectID(resource, projectID)),
 		sdkmetric.WithView(views...),
 	)
 	otel.SetMeterProvider(provider)
