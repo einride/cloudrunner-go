@@ -20,8 +20,6 @@ import (
 	"go.einride.tech/cloudrunner/cloudruntime"
 	"go.einride.tech/cloudrunner/cloudserver"
 	"go.einride.tech/cloudrunner/cloudslog"
-	"go.einride.tech/cloudrunner/cloudtrace" //nolint:staticcheck // SA1019: internal use of deprecated package pending removal
-	"go.einride.tech/cloudrunner/cloudzap"   //nolint:staticcheck // SA1019: internal use of deprecated package pending removal
 	"google.golang.org/grpc"
 )
 
@@ -30,7 +28,7 @@ type runConfig struct {
 	// Runtime contains runtime config.
 	Runtime cloudruntime.Config
 	// Logger contains logger config.
-	Logger cloudzap.LoggerConfig //nolint:staticcheck // SA1019: deprecated, pending removal
+	Logger loggerConfig
 	// Profiler contains profiler config.
 	Profiler cloudprofiler.Config
 	// TraceExporter contains trace exporter config.
@@ -45,6 +43,16 @@ type runConfig struct {
 	Client cloudclient.Config
 	// RequestLogger contains request logging config.
 	RequestLogger cloudrequestlog.Config
+}
+
+// loggerConfig configures the default slog logger.
+type loggerConfig struct {
+	// Development indicates if the logger should output human-readable output for development.
+	Development bool `default:"true" onGCE:"false"`
+	// Level indicates which log level the logger should output at.
+	Level slog.Level `default:"debug" onGCE:"info"`
+	// ReportErrors indicates if error reports should be logged for errors.
+	ReportErrors bool `onGCE:"true"`
 }
 
 // Run a service.
@@ -84,47 +92,27 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 	if err := config.Load(); err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
-	if err := run.config.Runtime.Autodetect(); err != nil { //nolint:staticcheck // SA1019: TODO migrate to Config.Resolve
+	if err := run.config.Runtime.Resolve(ctx); err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
 	if *validate {
 		return nil
 	}
 
-	run.traceMiddleware.ProjectID = run.config.Runtime.ProjectID //nolint:staticcheck // SA1019: deprecated
-	if run.traceMiddleware.TraceHook == nil {                    //nolint:staticcheck // SA1019: deprecated
-		run.traceMiddleware.TraceHook = cloudtrace.IDHook //nolint:staticcheck // SA1019: deprecated
-	}
-	run.otelTraceMiddleware.ProjectID = run.config.Runtime.ProjectID //nolint:staticcheck // SA1019: deprecated
 	run.otelTraceMiddleware.EnablePubsubTracing = run.config.Runtime.EnablePubsubTracing
 	run.serverMiddleware.Config = run.config.Server
 	run.requestLoggerMiddleware.Config = run.config.RequestLogger
 	ctx = withRunContext(ctx, &run)
 	ctx = cloudruntime.WithConfig(ctx, run.config.Runtime)
-	logger, err := cloudzap.NewLogger(run.config.Logger) //nolint:staticcheck // SA1019: deprecated, pending removal
-	if err != nil {
-		return fmt.Errorf("cloudrunner.Run: %w", err)
-	}
-	run.loggerMiddleware.Logger = logger
-	ctx = cloudzap.WithLogger(ctx, logger) //nolint:staticcheck // SA1019: deprecated, pending removal
 	// Set the global default log/slog logger.
 	slog.SetDefault(slog.New(cloudslog.NewHandler(cloudslog.LoggerConfig{
 		ProjectID:             run.config.Runtime.ProjectID,
 		Development:           run.config.Logger.Development,
-		Level:                 cloudzap.LevelToSlog(run.config.Logger.Level), //nolint:staticcheck // SA1019: deprecated
+		Level:                 run.config.Logger.Level,
 		ProtoMessageSizeLimit: run.config.RequestLogger.MessageSizeLimit,
 		ReportErrors:          run.config.Logger.ReportErrors,
 	})))
-	//nolint:staticcheck // SA1019: warns about the deprecated linker flag
-	if cloudruntime.ServiceVersionFromLinkerFlags() != "" {
-		slog.WarnContext(
-			ctx,
-			"the cloudruntime.serviceVersion linker flag is deprecated and will be removed: "+
-				"remove it from the build; go build embeds the VCS revision, "+
-				"or set SERVICE_VERSION for builds without VCS info",
-		)
-	}
-	if err := cloudprofiler.Start(run.config.Profiler); err != nil {
+	if err := cloudprofiler.Start(ctx, run.config.Profiler); err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
 	resource, err := cloudotel.NewResourceWithConfig(ctx, run.config.Resource)
@@ -191,12 +179,9 @@ type runContext struct {
 	config                    runConfig
 	configOptions             []cloudconfig.Option
 	grpcServerOptions         []grpc.ServerOption
-	loggerMiddleware          cloudzap.Middleware //nolint:staticcheck // SA1019: deprecated, pending removal
 	serverMiddleware          cloudserver.Middleware
 	clientMiddleware          cloudclient.Middleware
 	requestLoggerMiddleware   cloudrequestlog.Middleware
-	useLegacyTracing          bool
-	traceMiddleware           cloudtrace.Middleware //nolint:staticcheck // SA1019: deprecated, pending removal
 	otelTraceMiddleware       cloudotel.TraceMiddleware
 	securityHeadersMiddleware cloudserver.SecurityHeadersMiddleware
 }

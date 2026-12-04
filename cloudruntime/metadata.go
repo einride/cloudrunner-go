@@ -22,13 +22,6 @@ var (
 	googleFindDefaultCredentials = google.FindDefaultCredentials
 )
 
-// ProjectID returns the Google Cloud Project ID of the current runtime.
-//
-// Deprecated: Use the context-based [ResolveProjectID] function.
-func ProjectID() (string, bool) {
-	return ResolveProjectID(context.Background())
-}
-
 // ResolveProjectID resolves the Google Cloud Project ID of the current runtime.
 func ResolveProjectID(ctx context.Context) (string, bool) {
 	if !metadataOnGCE() {
@@ -39,13 +32,6 @@ func ResolveProjectID(ctx context.Context) (string, bool) {
 	}
 	projectID, err := metadataProjectIDWithContext(ctx)
 	return projectID, err == nil
-}
-
-// ServiceAccount returns the default service account of the current runtime.
-//
-// Deprecated: Use the context-based [ResolveServiceAccount] function.
-func ServiceAccount() (string, bool) {
-	return ResolveServiceAccount(context.Background())
 }
 
 // ResolveServiceAccount resolves the default service account of the current runtime.

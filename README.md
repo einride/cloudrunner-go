@@ -9,7 +9,7 @@ opinionated, batteries-included service SDK.
 Run your application with [`cloudrunner.Run`](./run.go), and you get:
 
 - Logging integrated with [Cloud Logging](https://cloud.google.com/logging)
-  using [Zap](https://go.uber.org/zap).
+  using [slog](https://pkg.go.dev/log/slog).
 - Tracing integrated with [Cloud Trace](https://cloud.google.com/trace)
   using[OpenTelemetry Go](https://go.opentelemetry.io/otel).
 - Metrics integrated with
@@ -41,6 +41,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 
 	"go.einride.tech/cloudrunner"
 	"google.golang.org/grpc/health"
@@ -49,7 +50,7 @@ import (
 
 func main() {
 	if err := cloudrunner.Run(func(ctx context.Context) error {
-		cloudrunner.Logger(ctx).Info("hello world")
+		slog.InfoContext(ctx, "hello world")
 		grpcServer := cloudrunner.NewGRPCServer(ctx)
 		healthServer := health.NewServer()
 		grpc_health_v1.RegisterHealthServer(grpcServer, healthServer)
@@ -101,7 +102,7 @@ cloudrunner    RUNTIME_SERVICEACCOUNT                   string
 cloudrunner    SERVICE_VERSION                          string                                              
 cloudrunner    ENABLE_PUBSUB_TRACING                    bool                                                
 cloudrunner    LOGGER_DEVELOPMENT                       bool                         true                   false
-cloudrunner    LOGGER_LEVEL                             zapcore.Level                debug                  info
+cloudrunner    LOGGER_LEVEL                             slog.Level                   debug                  info
 cloudrunner    LOGGER_REPORTERRORS                      bool                                                true
 cloudrunner    PROFILER_ENABLED                         bool                                                true
 cloudrunner    PROFILER_MUTEXPROFILING                  bool                                                
@@ -113,7 +114,6 @@ cloudrunner    METRICEXPORTER_ENABLED                   bool                    
 cloudrunner    METRICEXPORTER_INTERVAL                  time.Duration                60s                    
 cloudrunner    METRICEXPORTER_RUNTIMEINSTRUMENTATION    bool                                                true
 cloudrunner    METRICEXPORTER_HOSTINSTRUMENTATION       bool                                                true
-cloudrunner    METRICEXPORTER_OPENCENSUSPRODUCER        bool                         false                  
 cloudrunner    METRICEXPORTER_DROPMETRICS               []string                                            
 cloudrunner    RESOURCE_ALLOWPARTIALRESOURCE            bool                                                
 cloudrunner    RESOURCE_ALLOWSCHEMAURLCONFLICT          bool                                                
@@ -129,12 +129,7 @@ cloudrunner    CLIENT_RETRY_RETRYABLESTATUSCODES        []codes.Code            
 cloudrunner    REQUESTLOGGER_MESSAGESIZELIMIT           int                                                 1024
 cloudrunner    REQUESTLOGGER_CODETOLEVEL                map[codes.Code]slog.Level                           
 cloudrunner    REQUESTLOGGER_STATUSTOLEVEL              map[int]slog.Level                                  
-cloudrunner    REQUESTLOGGER_PROPAGATEERRORROOTCAUSE    bool                                                
-
-Build-time configuration of grpc-server (deprecated):
-
-LDFLAG                                                     TYPE      VALUE
-go.einride.tech/cloudrunner/cloudruntime.serviceVersion    string
+cloudrunner    REQUESTLOGGER_PROPAGATEERRORROOTCAUSE    bool
 ```
 
 <!-- END usage -->
