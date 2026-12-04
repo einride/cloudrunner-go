@@ -119,6 +119,7 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 	if err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
 	}
+	cloudotel.RegisterPropagator()
 	stopTraceExporter, err := cloudotel.StartTraceExporter(ctx, run.config.TraceExporter, resource)
 	if err != nil {
 		return fmt.Errorf("cloudrunner.Run: %w", err)
