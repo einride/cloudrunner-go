@@ -108,7 +108,7 @@ cloudrunner    PROFILER_ENABLED                         bool                    
 cloudrunner    PROFILER_MUTEXPROFILING                  bool                                                
 cloudrunner    PROFILER_ALLOCFORCEGC                    bool                         true                   
 cloudrunner    TRACEEXPORTER_ENABLED                    bool                                                true
-cloudrunner    TRACEEXPORTER_TIMEOUT                    time.Duration                10s                    
+cloudrunner    TRACEEXPORTER_TIMEOUT                    time.Duration                                       
 cloudrunner    TRACEEXPORTER_SAMPLEPROBABILITY          float64                      0.01                   
 cloudrunner    METRICEXPORTER_ENABLED                   bool                                                false
 cloudrunner    METRICEXPORTER_INTERVAL                  time.Duration                60s                    
