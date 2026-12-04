@@ -46,6 +46,8 @@ func NewResourceWithConfig(ctx context.Context, config ResourceConfig) (*resourc
 	if e, ok := cloudruntime.Service(); ok {
 		opts = append(opts, resource.WithAttributes(semconv.ServiceName(e)))
 	}
+	// Last, so that OTEL_RESOURCE_ATTRIBUTES and OTEL_SERVICE_NAME take precedence.
+	opts = append(opts, resource.WithFromEnv())
 	result, err := resource.New(ctx, opts...)
 	if err != nil {
 		if config.AllowPartialResource && errors.Is(err, resource.ErrPartialResource) {
