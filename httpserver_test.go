@@ -31,15 +31,12 @@ func TestHTTPServerRoute(t *testing.T) {
 		{
 			name: "matched pattern",
 			path: "/users/123",
-			// BUG: want "GET /users/{id}" and "/users/{id}". otelhttp reads the pattern from its own request, but the
-			// ServeMux sets it on the copy that the server middleware passes on.
-			want: telemetry{SpanNames: []string{"GET /users/123"}, Routes: []string{""}},
+			want: telemetry{SpanNames: []string{"GET /users/{id}"}, Routes: []string{"/users/{id}"}},
 		},
 		{
 			name: "matched pattern, handler panics",
 			path: "/panic/123",
-			// BUG: want "GET /panic/{id}" and "/panic/{id}", for the same reason.
-			want: telemetry{SpanNames: []string{"GET /panic/123"}, Routes: []string{""}},
+			want: telemetry{SpanNames: []string{"GET /panic/{id}"}, Routes: []string{"/panic/{id}"}},
 		},
 		{
 			name: "no match",
@@ -58,9 +55,10 @@ func TestHTTPServerRoute(t *testing.T) {
 			serverMiddleware := cloudserver.Middleware{Config: cloudserver.Config{Timeout: time.Second}}
 			// The order of NewHTTPServer: otelhttp, then middlewares, then the handler.
 			handler := otelhttp.NewHandler(
-				serverMiddleware.HTTPServer(mux),
+				serverMiddleware.HTTPServer(otelhttp.RouteMiddleware(mux)),
 				"server",
 				otelhttp.WithSpanNameFormatter(httpSpanName),
+				otelhttp.WithRouteTracking(),
 				otelhttp.WithTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spanRecorder))),
 				otelhttp.WithMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(metricReader))),
 			)
