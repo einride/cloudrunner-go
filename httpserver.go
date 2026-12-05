@@ -16,6 +16,9 @@ import (
 type HTTPMiddleware = func(http.Handler) http.Handler
 
 // NewHTTPServer creates a new HTTP server preconfigured with middleware for request logging, tracing, etc.
+//
+// Spans and metrics carry the route matched by an [http.ServeMux]. If handler copies the request before it reaches
+// its ServeMux, wrap that ServeMux in [otelhttp.RouteMiddleware].
 func NewHTTPServer(ctx context.Context, handler http.Handler, middlewares ...HTTPMiddleware) *http.Server {
 	if handler == nil {
 		panic("cloudrunner.NewHTTPServer: handler must not be nil")
@@ -32,6 +35,7 @@ func NewHTTPServer(ctx context.Context, handler http.Handler, middlewares ...HTT
 				handler,
 				"server",
 				otelhttp.WithSpanNameFormatter(httpSpanName),
+				otelhttp.WithRouteTracking(),
 			)
 		},
 		run.requestLoggerMiddleware.HTTPServer,
@@ -41,7 +45,8 @@ func NewHTTPServer(ctx context.Context, handler http.Handler, middlewares ...HTT
 	return &http.Server{
 		Addr: fmt.Sprintf(":%d", run.config.Runtime.Port),
 		Handler: cloudserver.ChainHTTPMiddleware(
-			handler,
+			// Carries the ServeMux's matched route to otelhttp past the middlewares that copy the request.
+			otelhttp.RouteMiddleware(handler),
 			append(defaultMiddlewares, middlewares...)...,
 		),
 		ReadTimeout:       run.serverMiddleware.Config.Timeout,
