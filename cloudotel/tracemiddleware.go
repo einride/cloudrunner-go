@@ -58,6 +58,10 @@ func NewTraceMiddleware() TraceMiddleware {
 }
 
 // GRPCServerUnaryInterceptor provides unary RPC middleware for gRPC servers.
+//
+// Deprecated: Use otelgrpc.NewServerHandler, which extracts the trace context and starts the server span, and
+// cloudslog.Handler, which adds trace fields to log entries. This interceptor's own extraction never matches
+// gRPC's lowercase metadata keys.
 func (i *TraceMiddleware) GRPCServerUnaryInterceptor(
 	ctx context.Context,
 	req any,
@@ -75,6 +79,10 @@ func (i *TraceMiddleware) GRPCServerUnaryInterceptor(
 }
 
 // GRPCStreamServerInterceptor adds tracing metadata to streaming RPCs.
+//
+// Deprecated: Use otelgrpc.NewServerHandler, which extracts the trace context and starts the server span, and
+// cloudslog.Handler, which adds trace fields to log entries. This interceptor's own extraction never matches
+// gRPC's lowercase metadata keys.
 func (i *TraceMiddleware) GRPCStreamServerInterceptor(
 	srv any,
 	ss grpc.ServerStream,

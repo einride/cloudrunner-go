@@ -18,8 +18,8 @@ func NewGRPCServer(ctx context.Context, opts ...grpc.ServerOption) *grpc.Server 
 	if !ok {
 		panic("cloudrunner.NewGRPCServer: must be called with a context from cloudrunner.Run")
 	}
-	unaryTracing := run.otelTraceMiddleware.GRPCServerUnaryInterceptor
-	streamTracing := run.otelTraceMiddleware.GRPCStreamServerInterceptor
+	unaryTracing := run.otelTraceMiddleware.GRPCServerUnaryInterceptor   //nolint:staticcheck // SA1019: pending removal
+	streamTracing := run.otelTraceMiddleware.GRPCStreamServerInterceptor //nolint:staticcheck // SA1019: pending removal
 	if run.useLegacyTracing {
 		unaryTracing = run.traceMiddleware.GRPCServerUnaryInterceptor
 		streamTracing = run.traceMiddleware.GRPCStreamServerInterceptor
