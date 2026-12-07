@@ -26,10 +26,9 @@ func TestShutdownTracerProvider(t *testing.T) {
 		{
 			name:      "export fails",
 			exportErr: errors.New("export failed"),
-			// BUG: expected ExporterShutdown true, with the export error still returned.
 			expected: result{
 				Err:              "error shutting down trace exporter: export failed",
-				ExporterShutdown: false,
+				ExporterShutdown: true,
 			},
 		},
 	} {
