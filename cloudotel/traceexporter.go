@@ -7,7 +7,6 @@ import (
 	"time"
 
 	traceexporter "github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/trace" //nolint:staticcheck // SA1019: pending OTLP migration
-	gcppropagator "github.com/GoogleCloudPlatform/opentelemetry-operations-go/propagator"     //nolint:staticcheck // SA1019: pending removal
 	"go.einride.tech/cloudrunner/cloudruntime"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
@@ -29,11 +28,6 @@ func StartTraceExporter(
 	resource *resource.Resource,
 ) (func(context.Context) error, error) {
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
-		// TODO: Remove CloudTraceFormatPropagator. The x-cloud-trace-context header is
-		// GCP-specific and legacy; GCP now sends the W3C traceparent header on all requests.
-		// See https://cloud.google.com/trace/docs/trace-context
-		//nolint:staticcheck // SA1019: pending removal
-		gcppropagator.CloudTraceFormatPropagator{},
 		propagation.TraceContext{},
 		propagation.Baggage{},
 	))
