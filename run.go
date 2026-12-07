@@ -177,14 +177,13 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 	return runWithShutdown(ctx, fn, shutdown)
 }
 
-// runWithShutdown runs fn and calls shutdown once ctx is done.
+// runWithShutdown runs fn, then shutdown, also when fn panics.
 func runWithShutdown(
 	ctx context.Context,
 	fn func(context.Context) error,
 	shutdown func(context.Context) error,
 ) error {
-	go func() { //nolint:gosec // G118: shutdown runs after ctx is done
-		<-ctx.Done()
+	defer func() {
 		// Cloud Run sends a SIGTERM and allows for 10 seconds before it completely shuts down
 		// the instance.
 		// See https://cloud.google.com/run/docs/container-contract#instance-shutdown for more details.

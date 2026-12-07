@@ -19,14 +19,12 @@ func Test_runWithShutdown(t *testing.T) {
 	}{
 		{
 			name: "fn returns",
-			// BUG: want "fn", "shutdown": shutdown waits for the context, which is done only after Run returns.
-			want: []string{"fn"},
+			want: []string{"fn", "shutdown"},
 		},
 		{
 			name:   "signal before fn returns",
 			signal: true,
-			// BUG: want "fn", "shutdown": shutdown starts on the signal, while fn still runs.
-			want: []string{"shutdown", "fn"},
+			want:   []string{"fn", "shutdown"},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
