@@ -65,13 +65,18 @@ func StartTraceExporter(
 	otel.SetTracerProvider(tracerProvider)
 	opencensus.InstallTraceBridge()
 	cleanup := func(ctx context.Context) error {
-		if err := tracerProvider.ForceFlush(ctx); err != nil {
-			return fmt.Errorf("error shutting down trace exporter: %v", err)
-		}
-		if err := tracerProvider.Shutdown(ctx); err != nil {
-			return fmt.Errorf("error shutting down trace exporter: %v", err)
-		}
-		return nil
+		return shutdownTracerProvider(ctx, tracerProvider)
 	}
 	return cleanup, nil
+}
+
+// shutdownTracerProvider flushes and stops tracerProvider.
+func shutdownTracerProvider(ctx context.Context, tracerProvider *sdktrace.TracerProvider) error {
+	if err := tracerProvider.ForceFlush(ctx); err != nil {
+		return fmt.Errorf("error shutting down trace exporter: %v", err)
+	}
+	if err := tracerProvider.Shutdown(ctx); err != nil {
+		return fmt.Errorf("error shutting down trace exporter: %v", err)
+	}
+	return nil
 }
