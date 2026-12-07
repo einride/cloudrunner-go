@@ -2,6 +2,7 @@ package cloudotel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -72,10 +73,9 @@ func StartTraceExporter(
 
 // shutdownTracerProvider flushes and stops tracerProvider.
 func shutdownTracerProvider(ctx context.Context, tracerProvider *sdktrace.TracerProvider) error {
-	if err := tracerProvider.ForceFlush(ctx); err != nil {
-		return fmt.Errorf("error shutting down trace exporter: %v", err)
-	}
-	if err := tracerProvider.Shutdown(ctx); err != nil {
+	flushErr := tracerProvider.ForceFlush(ctx)
+	shutdownErr := tracerProvider.Shutdown(ctx)
+	if err := errors.Join(flushErr, shutdownErr); err != nil {
 		return fmt.Errorf("error shutting down trace exporter: %v", err)
 	}
 	return nil
