@@ -141,22 +141,12 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 	}
 	cloudotel.RegisterErrorHandler(ctx)
 	buildInfo, _ := debug.ReadBuildInfo()
-	go func() {
-		<-ctx.Done()
-		// Cloud Run sends a SIGTERM and allows for 10 seconds before it completely shuts down
-		// the instance.
-		// See https://cloud.google.com/run/docs/container-contract#instance-shutdown for more details.
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		slog.InfoContext(ctx, "shutting down")
-		err := errors.Join(
-			stopTraceExporter(shutdownCtx),
-			stopMetricExporter(shutdownCtx),
+	shutdown := func(ctx context.Context) error {
+		return errors.Join(
+			stopTraceExporter(ctx),
+			stopMetricExporter(ctx),
 		)
-		if err != nil {
-			slog.WarnContext(ctx, "unable to call shutdown routines", slog.Any("error", err))
-		}
-	}()
+	}
 	slog.InfoContext(
 		ctx,
 		"up and running",
@@ -182,6 +172,27 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 				msg,
 				slog.String("stack", string(debug.Stack())),
 			)
+		}
+	}()
+	return runWithShutdown(ctx, fn, shutdown)
+}
+
+// runWithShutdown runs fn and calls shutdown once ctx is done.
+func runWithShutdown(
+	ctx context.Context,
+	fn func(context.Context) error,
+	shutdown func(context.Context) error,
+) error {
+	go func() { //nolint:gosec // G118: shutdown runs after ctx is done
+		<-ctx.Done()
+		// Cloud Run sends a SIGTERM and allows for 10 seconds before it completely shuts down
+		// the instance.
+		// See https://cloud.google.com/run/docs/container-contract#instance-shutdown for more details.
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		slog.InfoContext(ctx, "shutting down")
+		if err := shutdown(shutdownCtx); err != nil {
+			slog.WarnContext(ctx, "unable to call shutdown routines", slog.Any("error", err))
 		}
 	}()
 	return fn(ctx)
