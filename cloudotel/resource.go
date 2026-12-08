@@ -10,7 +10,7 @@ import (
 	"go.einride.tech/cloudrunner/cloudruntime"
 	"go.opentelemetry.io/contrib/detectors/gcp"
 	"go.opentelemetry.io/otel/sdk/resource"
-	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
 // ResourceConfig configures NewResourceWithConfig behavior.
