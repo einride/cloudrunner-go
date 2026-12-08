@@ -26,7 +26,7 @@ func NewHTTPServer(ctx context.Context, handler http.Handler, middlewares ...HTT
 	}
 	defaultMiddlewares := make([]cloudserver.HTTPMiddleware, 0, 5+len(middlewares))
 	defaultMiddlewares = append(defaultMiddlewares,
-		run.otelTraceMiddleware.PubsubTraceExtractor,
+		run.pubsubTraceMiddleware.HTTPServer,
 		func(handler http.Handler) http.Handler {
 			return otelhttp.NewHandler(
 				handler,
