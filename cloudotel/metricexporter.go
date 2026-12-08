@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -13,11 +12,9 @@ import (
 	hostinstrumentation "go.opentelemetry.io/contrib/instrumentation/host"
 	runtimeinstrumentation "go.opentelemetry.io/contrib/instrumentation/runtime"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
 	ocbridge "go.opentelemetry.io/otel/bridge/opencensus"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
-	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
 )
 
 // MetricExporterConfig configures the metrics exporter.
@@ -64,35 +61,7 @@ func StartMetricExporter(
 		readerOpts = append(readerOpts, sdkmetric.WithProducer(ocbridge.NewMetricProducer()))
 	}
 	reader := sdkmetric.NewPeriodicReader(exporter, readerOpts...)
-	// Build views for the meter provider.
-	// `net.sock.peer.port`, `net.port.peer` and `http.client_ip are high-cardinality attributes (essentially
-	// one unique value per request) which causes failures when exporting metrics as the request limit
-	// towards GCP is reached (200 time series per request).
-	//
-	// The following views masks these attributes from both otelhttp and otelgrpc so
-	// that metrics can still be exported.
-	// Based on https://github.com/open-telemetry/opentelemetry-go-contrib/issues/3071#issuecomment-1416137206
-	//
-	// IMPORTANT: a drop view (DropMetrics) and a scope-based attribute mask view are combined into a single
-	// View function per scope. If they were registered as two separate sdkmetric.View entries, an instrument
-	// matching both would produce two independent output streams — the drop aggregation on one stream does NOT
-	// suppress the other, unmasked stream still being exported.
-	views := []sdkmetric.View{
-		maskedView(
-			"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
-			exporterConfig.DropMetrics,
-			semconv.NetPeerPortKey,
-			semconv.NetSockPeerPortKey,
-			attribute.Key("http.client_ip"),
-		),
-		maskedView(
-			"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc",
-			exporterConfig.DropMetrics,
-			semconv.NetPeerPortKey,
-			semconv.NetSockPeerPortKey,
-		),
-	}
-	// Add drop views for metrics specified in DropMetrics.
+	views := make([]sdkmetric.View, 0, len(exporterConfig.DropMetrics))
 	for _, name := range exporterConfig.DropMetrics {
 		views = append(views, dropMetricView(name))
 	}
@@ -139,54 +108,4 @@ func dropMetricView(name string) sdkmetric.View {
 		sdkmetric.Instrument{Name: name},
 		sdkmetric.Stream{Aggregation: sdkmetric.AggregationDrop{}},
 	)
-}
-
-// maskedView returns a View for the given instrumentation scope that drops any instrument whose name
-// matches one of dropPatterns (glob patterns, e.g. "http.client.*"), and otherwise masks the given attributes.
-func maskedView(scopeName string, dropPatterns []string, maskedAttrs ...attribute.Key) sdkmetric.View {
-	masked := make(map[attribute.Key]struct{}, len(maskedAttrs))
-	for _, a := range maskedAttrs {
-		masked[a] = struct{}{}
-	}
-	return func(inst sdkmetric.Instrument) (sdkmetric.Stream, bool) {
-		if inst.Scope.Name != scopeName {
-			// does not match scope - view does not apply
-			return sdkmetric.Stream{}, false
-		}
-		if matchesAnyMetricPattern(inst.Name, dropPatterns) {
-			// matches drop pattern - drop the metric
-			return sdkmetric.Stream{Aggregation: sdkmetric.AggregationDrop{}}, true
-		}
-		// matches scope but should not be dropped - mask the attributes
-		return sdkmetric.Stream{
-			Name:        inst.Name,
-			Description: inst.Description,
-			Unit:        inst.Unit,
-			AttributeFilter: func(value attribute.KeyValue) bool {
-				_, ok := masked[value.Key]
-				return !ok
-			},
-		}, true
-	}
-}
-
-func matchesAnyMetricPattern(name string, patterns []string) bool {
-	for _, pattern := range patterns {
-		if matchesMetricPattern(name, pattern) {
-			return true
-		}
-	}
-	return false
-}
-
-// taken from https://github.com/open-telemetry/opentelemetry-go/blob/7dd91016c5768fa8e4d1835ccbd9774f4ff75b71/sdk/metric/view.go#L71
-//
-//nolint:lll
-func matchesMetricPattern(name, patternString string) bool {
-	pattern := regexp.QuoteMeta(patternString)
-	pattern = "^" + pattern + "$"
-	pattern = strings.ReplaceAll(pattern, `\?`, ".")
-	pattern = strings.ReplaceAll(pattern, `\*`, ".*")
-	re := regexp.MustCompile(pattern)
-	return re.MatchString(name)
 }
