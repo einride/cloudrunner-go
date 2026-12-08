@@ -111,7 +111,7 @@ cloudrunner    TRACEEXPORTER_ENABLED                    bool                    
 cloudrunner    TRACEEXPORTER_TIMEOUT                    time.Duration                                       
 cloudrunner    TRACEEXPORTER_SAMPLEPROBABILITY          float64                      0.01                   
 cloudrunner    METRICEXPORTER_ENABLED                   bool                                                false
-cloudrunner    METRICEXPORTER_INTERVAL                  time.Duration                60s                    
+cloudrunner    METRICEXPORTER_INTERVAL                  time.Duration                                       
 cloudrunner    METRICEXPORTER_RUNTIMEINSTRUMENTATION    bool                                                true
 cloudrunner    METRICEXPORTER_HOSTINSTRUMENTATION       bool                                                true
 cloudrunner    METRICEXPORTER_DROPMETRICS               []string                                            
