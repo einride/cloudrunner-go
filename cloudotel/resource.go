@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 
 	"go.einride.tech/cloudrunner/cloudruntime"
 	"go.opentelemetry.io/contrib/detectors/gcp"
@@ -36,13 +35,6 @@ func NewResourceWithConfig(ctx context.Context, config ResourceConfig) (*resourc
 		resource.WithDetectors(gcp.NewDetector()),
 	}
 
-	// In Cloud Run Job, Opentelemetry uses the underlying metadata instance id as the `task_id` label causing a new
-	// time series every time the job is run which leads to a high cardinality value so we override it.
-	// TODO: Follow-up on https://github.com/GoogleCloudPlatform/opentelemetry-operations-go/issues/874 for possible
-	// changes on this.
-	if e, ok := cloudruntime.TaskIndex(); ok {
-		opts = append(opts, resource.WithAttributes(semconv.FaaSInstanceKey.String(strconv.Itoa(e))))
-	}
 	if e, ok := cloudruntime.Service(); ok {
 		opts = append(opts, resource.WithAttributes(semconv.ServiceName(e)))
 	}
