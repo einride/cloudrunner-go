@@ -89,7 +89,7 @@ func TestPropagatePubSubTracing(t *testing.T) {
 	})
 }
 
-func TestPubsubTraceExtractor(t *testing.T) {
+func TestPubsubTraceMiddleware_HTTPServer(t *testing.T) {
 	t.Parallel()
 	pubsubPayload := `{
 		"subscription": "projects/test-project/subscriptions/test-sub",
@@ -139,7 +139,7 @@ func TestPubsubTraceExtractor(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// arrange
-			middleware := TraceMiddleware{EnablePubsubTracing: tc.enablePubsubTracing}
+			middleware := PubsubTraceMiddleware{EnablePubsubTracing: tc.enablePubsubTracing}
 			var gotTraceContext, gotTraceparentHeader, gotBody string
 			inner := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 				gotTraceContext = extractTraceContext(r.Context())
@@ -149,7 +149,7 @@ func TestPubsubTraceExtractor(t *testing.T) {
 					gotBody = string(b)
 				}
 			})
-			handler := middleware.PubsubTraceExtractor(inner)
+			handler := middleware.HTTPServer(inner)
 			req, err := http.NewRequestWithContext(
 				context.Background(),
 				http.MethodPost,

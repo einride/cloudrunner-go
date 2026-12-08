@@ -14,17 +14,18 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 )
 
-// TraceMiddleware that ensures incoming traces are forwarded and included in logging.
-type TraceMiddleware struct {
+// PubsubTraceMiddleware extracts trace context from Pub/Sub push messages.
+type PubsubTraceMiddleware struct {
 	// EnablePubsubTracing, disabled by default, reads trace parent from Pub/Sub message attributes.
 	EnablePubsubTracing bool
 }
 
-func NewTraceMiddleware() TraceMiddleware {
-	return TraceMiddleware{}
+// NewPubsubTraceMiddleware returns a PubsubTraceMiddleware with Pub/Sub tracing disabled.
+func NewPubsubTraceMiddleware() PubsubTraceMiddleware {
+	return PubsubTraceMiddleware{}
 }
 
-// PubsubTraceExtractor is an HTTP middleware that extracts trace context from
+// HTTPServer is an HTTP middleware that extracts trace context from
 // Pub/Sub push message attributes into the request context. For pull
 // subscriptions, the google-cloud-go pubsub library handles this automatically
 // in its iterator. For push subscriptions, the message arrives as an HTTP POST
@@ -37,7 +38,7 @@ func NewTraceMiddleware() TraceMiddleware {
 // by otelhttp becomes a child of the publisher's trace. The extracted trace
 // context is injected as a W3C traceparent HTTP header so that otelhttp's
 // propagator picks it up.
-func (i *TraceMiddleware) PubsubTraceExtractor(next http.Handler) http.Handler {
+func (i *PubsubTraceMiddleware) HTTPServer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if i.EnablePubsubTracing {
 			ctx := propagatePubsubTracing(r.Context(), r)

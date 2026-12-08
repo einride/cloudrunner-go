@@ -57,7 +57,7 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 	flag.Parse()
 	flag.CommandLine.SetOutput(os.Stdout)
 	var run runContext
-	run.otelTraceMiddleware = cloudotel.NewTraceMiddleware()
+	run.pubsubTraceMiddleware = cloudotel.NewPubsubTraceMiddleware()
 	for _, option := range options {
 		option(&run)
 	}
@@ -90,7 +90,7 @@ func Run(fn func(context.Context) error, options ...Option) (err error) {
 		return nil
 	}
 
-	run.otelTraceMiddleware.EnablePubsubTracing = run.config.Runtime.EnablePubsubTracing
+	run.pubsubTraceMiddleware.EnablePubsubTracing = run.config.Runtime.EnablePubsubTracing
 	run.serverMiddleware.Config = run.config.Server
 	run.requestLoggerMiddleware.Config = run.config.RequestLogger
 	ctx = withRunContext(ctx, &run)
@@ -192,7 +192,7 @@ type runContext struct {
 	serverMiddleware          cloudserver.Middleware
 	clientMiddleware          cloudclient.Middleware
 	requestLoggerMiddleware   cloudrequestlog.Middleware
-	otelTraceMiddleware       cloudotel.TraceMiddleware
+	pubsubTraceMiddleware     cloudotel.PubsubTraceMiddleware
 	securityHeadersMiddleware cloudserver.SecurityHeadersMiddleware
 }
 
