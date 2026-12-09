@@ -10,7 +10,7 @@ import (
 	"go.einride.tech/cloudrunner/cloudruntime"
 	"go.opentelemetry.io/contrib/detectors/gcp"
 	"go.opentelemetry.io/otel/sdk/resource"
-	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
 // ResourceConfig configures NewResourceWithConfig behavior.
@@ -36,16 +36,20 @@ func NewResourceWithConfig(ctx context.Context, config ResourceConfig) (*resourc
 		resource.WithDetectors(gcp.NewDetector()),
 	}
 
-	// In Cloud Run Job, Opentelemetry uses the underlying metadata instance id as the `task_id` label causing a new
-	// time series every time the job is run which leads to a high cardinality value so we override it.
-	// TODO: Follow-up on https://github.com/GoogleCloudPlatform/opentelemetry-operations-go/issues/874 for possible
-	// changes on this.
+	// On Cloud Run Jobs, the GCP detector sets faas.instance to the instance ID, which becomes the `instance` label
+	// of prometheus_target and starts new time series on every execution. The task index keeps cardinality low.
+	//
+	// Upstream keeps the instance ID: it matches the OTel faas.instance convention, and the detector also sets
+	// gcp.cloud_run.job.task_index. Keep this override until the detector sets faas.instance to the task index.
+	// See https://github.com/GoogleCloudPlatform/opentelemetry-operations-go/issues/874.
 	if e, ok := cloudruntime.TaskIndex(); ok {
 		opts = append(opts, resource.WithAttributes(semconv.FaaSInstanceKey.String(strconv.Itoa(e))))
 	}
 	if e, ok := cloudruntime.Service(); ok {
 		opts = append(opts, resource.WithAttributes(semconv.ServiceName(e)))
 	}
+	// Last, so that OTEL_RESOURCE_ATTRIBUTES and OTEL_SERVICE_NAME take precedence.
+	opts = append(opts, resource.WithFromEnv())
 	result, err := resource.New(ctx, opts...)
 	if err != nil {
 		if config.AllowPartialResource && errors.Is(err, resource.ErrPartialResource) {
