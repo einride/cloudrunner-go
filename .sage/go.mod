@@ -1,5 +1,5 @@
 module go.einride.tech/cloudrunner/.sage
 
-go 1.26.11
+go 1.26.12
 
 require go.einride.tech/sage v0.459.0
