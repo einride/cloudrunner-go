@@ -24,13 +24,9 @@ func NewHTTPServer(ctx context.Context, handler http.Handler, middlewares ...HTT
 	if !ok {
 		panic("cloudrunner.NewHTTPServer: must be called with a context from cloudrunner.Run")
 	}
-	tracingMiddleware := run.otelTraceMiddleware.HTTPServer //nolint:staticcheck // SA1019: deprecated, pending removal
-	if run.useLegacyTracing {
-		tracingMiddleware = run.traceMiddleware.HTTPServer
-	}
-	defaultMiddlewares := make([]cloudserver.HTTPMiddleware, 0, 7+len(middlewares))
+	defaultMiddlewares := make([]cloudserver.HTTPMiddleware, 0, 5+len(middlewares))
 	defaultMiddlewares = append(defaultMiddlewares,
-		run.otelTraceMiddleware.PubsubTraceExtractor,
+		run.pubsubTraceMiddleware.HTTPServer,
 		func(handler http.Handler) http.Handler {
 			return otelhttp.NewHandler(
 				handler,
@@ -38,8 +34,6 @@ func NewHTTPServer(ctx context.Context, handler http.Handler, middlewares ...HTT
 				otelhttp.WithSpanNameFormatter(httpSpanName),
 			)
 		},
-		run.loggerMiddleware.HTTPServer,
-		tracingMiddleware,
 		run.requestLoggerMiddleware.HTTPServer,
 		run.securityHeadersMiddleware.HTTPServer,
 		run.serverMiddleware.HTTPServer,

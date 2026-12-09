@@ -1,0 +1,94 @@
+package cloudotel
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+
+	"cloud.google.com/go/pubsub/v2"
+	"cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
+	"go.einride.tech/cloudrunner/cloudpubsub"
+	"go.opentelemetry.io/otel/propagation"
+)
+
+// PubsubTraceMiddleware extracts trace context from Pub/Sub push messages.
+type PubsubTraceMiddleware struct {
+	// EnablePubsubTracing, disabled by default, reads trace parent from Pub/Sub message attributes.
+	EnablePubsubTracing bool
+}
+
+// NewPubsubTraceMiddleware returns a PubsubTraceMiddleware with Pub/Sub tracing disabled.
+func NewPubsubTraceMiddleware() PubsubTraceMiddleware {
+	return PubsubTraceMiddleware{}
+}
+
+// HTTPServer is an HTTP middleware that extracts trace context from
+// Pub/Sub push message attributes into the request context. For pull
+// subscriptions, the google-cloud-go pubsub library handles this automatically
+// in its iterator. For push subscriptions, the message arrives as an HTTP POST
+// from GCP infrastructure, so we must extract the trace context ourselves.
+//
+// It uses pubsub.NewMessageCarrierFromPB to extract the googclient_traceparent
+// attribute — the same carrier the pull subscriber uses internally.
+//
+// This middleware must run before otelhttp.NewHandler so that the span created
+// by otelhttp becomes a child of the publisher's trace. The extracted trace
+// context is injected as a W3C traceparent HTTP header so that otelhttp's
+// propagator picks it up.
+func (i *PubsubTraceMiddleware) HTTPServer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if i.EnablePubsubTracing {
+			ctx := propagatePubsubTracing(r.Context(), r)
+			// Inject the pubsub trace as a W3C traceparent header so that
+			// otelhttp's global propagator picks it up.
+			propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(r.Header))
+			r = r.WithContext(ctx)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func propagatePubsubTracing(ctx context.Context, r *http.Request) context.Context {
+	if r.Method != http.MethodPost {
+		return ctx
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return ctx
+	}
+	// Replace the original request body, so it can be read again.
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	pubsubPayload, err := tryUnmarshalAsPubsubPayload(body)
+	if err != nil {
+		return ctx
+	}
+	pubsubMessage := pubsubPayload.BuildPubSubMessage()
+	ctx = injectTracingFromPubsubMsg(ctx, &pubsubMessage)
+	return ctx
+}
+
+func tryUnmarshalAsPubsubPayload(body []byte) (cloudpubsub.Payload, error) {
+	var payload cloudpubsub.Payload
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return payload, err
+	}
+	if !payload.IsValid() {
+		return payload, errors.New("not a pubsub payload")
+	}
+	return payload, nil
+}
+
+// injectTracingFromPubsubMsg extracts trace context from a Pub/Sub message
+// using pubsub.NewMessageCarrierFromPB. The carrier maps the W3C traceparent
+// key to the googclient_traceparent message attribute — the same mechanism the
+// google-cloud-go pubsub library uses for pull subscriptions.
+func injectTracingFromPubsubMsg(ctx context.Context, pubsubMessage *pubsubpb.PubsubMessage) context.Context {
+	tc := propagation.TraceContext{}
+	ctx = tc.Extract(ctx, pubsub.NewMessageCarrierFromPB(pubsubMessage))
+	carrier := make(propagation.MapCarrier)
+	tc.Inject(ctx, &carrier)
+	return ctx
+}
