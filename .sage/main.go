@@ -13,6 +13,7 @@ import (
 	"go.einride.tech/sage/tools/sggo"
 	"go.einride.tech/sage/tools/sggolangcilintv2"
 	"go.einride.tech/sage/tools/sggolicenses"
+	"go.einride.tech/sage/tools/sggovulncheck"
 	"go.einride.tech/sage/tools/sgmdformat"
 	"go.einride.tech/sage/tools/sgyamlfmt"
 )
@@ -97,4 +98,11 @@ func ReadmeSnippet(ctx context.Context) error {
 	// TODO: look into this warning and why gosec is emitting a warning on this
 	//nolint:gosec // G703: path is a hardcoded constant
 	return os.WriteFile("README.md", usageRegexp.ReplaceAll(readme, []byte(usage)), 0o600)
+}
+
+// GoVulnCheck runs govulncheck in every Go module of the repo. It is not part
+// of the default target, so a vulnerability without a fix does not block merging.
+func GoVulnCheck(ctx context.Context) error {
+	sg.Logger(ctx).Println("checking Go modules for vulnerabilities...")
+	return sggovulncheck.RunAll(ctx)
 }
