@@ -35,12 +35,20 @@ func NewResourceWithConfig(ctx context.Context, config ResourceConfig) (*resourc
 		resource.WithDetectors(gcp.NewDetector()),
 	}
 
-	if e, ok := cloudruntime.Service(); ok {
-		// Register the `service.name` attribute.
+	// service.name names the service on spans and becomes the job label of metrics. The GCP detector doesn't set it
+	// (it puts K_SERVICE in faas.name), and the SDK's unknown_service default doesn't apply to a resource passed to the
+	// providers. Cloud Run Jobs: CLOUD_RUN_JOB. Cloud Run services: K_SERVICE. Elsewhere, e.g. GKE or locally: the
+	// binary name.
+	serviceName, ok := cloudruntime.Job()
+	if !ok {
+		serviceName, ok = cloudruntime.Service()
+	}
+	if ok {
+		// Register the `service.name` attribute, from either job or service.
 		//
 		// This can be done in a typesafe way via semconv.ServiceNameKey in go.opentelemetry.io/otel/semconv but this
 		// needs its version pinned in the Go import path, which is somewhat unconventional.
-		opts = append(opts, resource.WithAttributes(attribute.String("service.name", e)))
+		opts = append(opts, resource.WithAttributes(attribute.String("service.name", serviceName)))
 	}
 	// Last, so that OTEL_RESOURCE_ATTRIBUTES and OTEL_SERVICE_NAME take precedence.
 	opts = append(opts, resource.WithFromEnv())
