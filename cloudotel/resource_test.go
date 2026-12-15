@@ -2,7 +2,6 @@ package cloudotel
 
 import (
 	"os"
-	"path"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -24,10 +23,14 @@ func TestNewResourceWithConfig_Env(t *testing.T) {
 			expected: attributes{ServiceName: "k-service"},
 		},
 		{
-			name: "service name on Cloud Run Jobs",
-			env:  map[string]string{"CLOUD_RUN_JOB": "my-job"},
-			// BUG: should be "my-job".
-			expected: attributes{ServiceName: path.Base(os.Args[0])},
+			name:     "service name on Cloud Run Jobs",
+			env:      map[string]string{"CLOUD_RUN_JOB": "my-job"},
+			expected: attributes{ServiceName: "my-job"},
+		},
+		{
+			name:     "empty CLOUD_RUN_JOB is ignored",
+			env:      map[string]string{"CLOUD_RUN_JOB": "", "K_SERVICE": "k-service"},
+			expected: attributes{ServiceName: "k-service"},
 		},
 		{
 			name: "OTEL_SERVICE_NAME overrides K_SERVICE",
