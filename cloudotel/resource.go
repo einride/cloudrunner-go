@@ -35,16 +35,8 @@ func NewResourceWithConfig(ctx context.Context, config ResourceConfig) (*resourc
 		resource.WithDetectors(gcp.NewDetector()),
 	}
 
-	// service.name names the service on spans and becomes the job label of metrics. The GCP detector doesn't set it
-	// (it puts K_SERVICE in faas.name), and the SDK's unknown_service default doesn't apply to a resource passed to the
-	// providers. Cloud Run Jobs: CLOUD_RUN_JOB. Cloud Run services: K_SERVICE. Elsewhere, e.g. GKE or locally: the
-	// binary name.
-	serviceName, ok := cloudruntime.Job()
-	if !ok || serviceName == "" {
-		serviceName, ok = cloudruntime.Service()
-	}
-	if ok {
-		// Register the `service.name` attribute, from either job or service.
+	if serviceName, ok := serviceName(); ok {
+		// Register the `service.name` attribute.
 		//
 		// This can be done in a typesafe way via semconv.ServiceNameKey in go.opentelemetry.io/otel/semconv but this
 		// needs its version pinned in the Go import path, which is somewhat unconventional.
@@ -65,4 +57,21 @@ func NewResourceWithConfig(ctx context.Context, config ResourceConfig) (*resourc
 		return nil, fmt.Errorf("init telemetry resource: %w", err)
 	}
 	return result, nil
+}
+
+// serviceName returns the service.name resource attribute, which names the service on spans and becomes the job label
+// of metrics. The GCP detector doesn't set it (it puts the Cloud Run name in faas.name), and the SDK's unknown_service
+// default doesn't apply to a resource passed to the providers. Cloud Run Jobs: CLOUD_RUN_JOB. Cloud Run worker pools:
+// CLOUD_RUN_WORKER_POOL. Cloud Run services: K_SERVICE. Elsewhere, e.g. GKE or locally: the binary name.
+func serviceName() (string, bool) {
+	job, isJob := cloudruntime.Job()
+	workerPool, isWorkerPool := cloudruntime.WorkerPool()
+	switch {
+	case isJob && job != "":
+		return job, true
+	case isWorkerPool && workerPool != "":
+		return workerPool, true
+	default:
+		return cloudruntime.Service()
+	}
 }
