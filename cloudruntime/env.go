@@ -36,6 +36,11 @@ func Job() (string, bool) {
 	return os.LookupEnv("CLOUD_RUN_JOB")
 }
 
+// WorkerPool returns the name of the Cloud Run worker pool being run.
+func WorkerPool() (string, bool) {
+	return os.LookupEnv("CLOUD_RUN_WORKER_POOL")
+}
+
 // Execution returns the name of the Cloud Run job execution being run.
 func Execution() (string, bool) {
 	return os.LookupEnv("CLOUD_RUN_EXECUTION")
