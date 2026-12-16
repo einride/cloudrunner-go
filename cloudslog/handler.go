@@ -77,12 +77,11 @@ func (t *handler) Handle(ctx context.Context, record slog.Record) error {
 		record.AddAttrs(slog.String("@type",
 			"type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent"))
 		if service, ok := cloudruntime.Service(); ok {
+			serviceContext := []any{slog.String("service", service)}
 			if serviceVersion, ok := cloudruntime.ServiceVersion(); ok {
-				record.AddAttrs(slog.Group("serviceContext",
-					slog.String("service", service),
-					slog.String("version", serviceVersion),
-				))
+				serviceContext = append(serviceContext, slog.String("version", serviceVersion))
 			}
+			record.AddAttrs(slog.Group("serviceContext", serviceContext...))
 		}
 
 		if record.PC != 0 {

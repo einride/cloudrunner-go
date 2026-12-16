@@ -34,9 +34,8 @@ func TestHandler_serviceContext(t *testing.T) {
 			expected: logEntry{ServiceContext: map[string]string{"service": "my-service", "version": "v1"}},
 		},
 		{
-			name: "without version",
-			// BUG: should be {"service": "my-service"}.
-			expected: logEntry{},
+			name:     "without version",
+			expected: logEntry{ServiceContext: map[string]string{"service": "my-service"}},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
