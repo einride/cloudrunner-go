@@ -88,9 +88,5 @@ func tryUnmarshalAsPubsubPayload(body []byte) (cloudpubsub.Payload, error) {
 // key to the googclient_traceparent message attribute — the same mechanism the
 // google-cloud-go pubsub library uses for pull subscriptions.
 func injectTracingFromPubsubMsg(ctx context.Context, pubsubMessage *pubsubpb.PubsubMessage) context.Context {
-	tc := propagation.TraceContext{}
-	ctx = tc.Extract(ctx, pubsub.NewMessageCarrierFromPB(pubsubMessage))
-	carrier := make(propagation.MapCarrier)
-	tc.Inject(ctx, &carrier)
-	return ctx
+	return propagation.TraceContext{}.Extract(ctx, pubsub.NewMessageCarrierFromPB(pubsubMessage))
 }
