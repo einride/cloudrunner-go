@@ -2,6 +2,7 @@ package cloudotel
 
 import (
 	"os"
+	"path"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -33,6 +34,12 @@ func TestNewResourceWithConfig_Env(t *testing.T) {
 			expected: attributes{ServiceName: "k-service"},
 		},
 		{
+			name: "service name on Cloud Run Worker Pools",
+			env:  map[string]string{"CLOUD_RUN_WORKER_POOL": "my-worker-pool"},
+			// BUG: should be "my-worker-pool".
+			expected: attributes{ServiceName: path.Base(os.Args[0])},
+		},
+		{
 			name: "OTEL_SERVICE_NAME overrides K_SERVICE",
 			env: map[string]string{
 				"K_SERVICE":         "k-service",
@@ -52,6 +59,7 @@ func TestNewResourceWithConfig_Env(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			unsetEnv(t, "K_SERVICE")
 			unsetEnv(t, "CLOUD_RUN_JOB")
+			unsetEnv(t, "CLOUD_RUN_WORKER_POOL")
 			t.Setenv("OTEL_SERVICE_NAME", "")
 			t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
 			for key, value := range tt.env {
