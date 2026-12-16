@@ -1,11 +1,11 @@
-package cloudrunner_test
+package cloudrunner
 
 import (
 	"context"
 	"net"
 	"testing"
 
-	"go.einride.tech/cloudrunner"
+	"go.einride.tech/cloudrunner/cloudotel"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -18,7 +18,7 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-// Not parallel: sets the global tracer provider, and cloudrunner.Run defines flags.
+// Not parallel: sets the global tracer provider and propagator.
 func TestNewGRPCServer_handlerSpanContext(t *testing.T) {
 	const traceparent = "00-161d8104e1e09a3e3a4d80129acbfe30-75a8fe4fee0c65b8-01"
 	traceID := trace.TraceID{
@@ -36,68 +36,68 @@ func TestNewGRPCServer_handlerSpanContext(t *testing.T) {
 		sdktrace.WithIDGenerator(fixedSpanIDGenerator{spanID: serverSpanID}),
 	)
 	previousTracerProvider := otel.GetTracerProvider()
+	previousPropagator := otel.GetTextMapPropagator()
 	otel.SetTracerProvider(tracerProvider)
+	cloudotel.RegisterPropagator()
 	t.Cleanup(func() {
 		otel.SetTracerProvider(previousTracerProvider)
+		otel.SetTextMapPropagator(previousPropagator)
 		_ = tracerProvider.Shutdown(context.Background())
 	})
-	err := cloudrunner.Run(func(ctx context.Context) error {
-		server := &spanContextHealthServer{spanContexts: make(chan trace.SpanContext, 1)}
-		client := newHealthClient(t, cloudrunner.NewGRPCServer(ctx), server)
-		for _, tt := range []struct {
-			name string
-			call func(context.Context, healthpb.HealthClient) error
-			want grpcSpanContexts
-		}{
-			{
-				name: "unary",
-				call: func(ctx context.Context, client healthpb.HealthClient) error {
-					_, err := client.Check(ctx, &healthpb.HealthCheckRequest{})
-					return err
-				},
-				want: grpcSpanContexts{
-					Handler: serverSpanContext,
-					Server:  serverSpanContext,
-				},
+	ctx := withRunContext(t.Context(), &runContext{})
+	server := &spanContextHealthServer{spanContexts: make(chan trace.SpanContext, 1)}
+	client := newHealthClient(t, NewGRPCServer(ctx), server)
+	for _, tt := range []struct {
+		name string
+		call func(context.Context, healthpb.HealthClient) error
+		want grpcSpanContexts
+	}{
+		{
+			name: "unary",
+			call: func(ctx context.Context, client healthpb.HealthClient) error {
+				_, err := client.Check(ctx, &healthpb.HealthCheckRequest{})
+				return err
 			},
-			{
-				name: "stream",
-				call: func(ctx context.Context, client healthpb.HealthClient) error {
-					stream, err := client.Watch(ctx, &healthpb.HealthCheckRequest{})
-					if err != nil {
-						return err
-					}
-					_, err = stream.Recv()
-					return err
-				},
-				want: grpcSpanContexts{
-					Handler: serverSpanContext,
-					Server:  serverSpanContext,
-				},
+			want: grpcSpanContexts{
+				Handler: serverSpanContext,
+				Server:  serverSpanContext,
 			},
-		} {
-			t.Run(tt.name, func(t *testing.T) {
-				// arrange
-				recorder.Reset()
-				ctx := metadata.AppendToOutgoingContext(t.Context(), "traceparent", traceparent)
-
-				// act
-				err := tt.call(ctx, client)
-
-				// assert
-				assert.NilError(t, err)
-				started := recorder.Started()
-				assert.Equal(t, len(started), 1)
-				got := grpcSpanContexts{
-					Handler: <-server.spanContexts,
-					Server:  started[0].SpanContext(),
+		},
+		{
+			name: "stream",
+			call: func(ctx context.Context, client healthpb.HealthClient) error {
+				stream, err := client.Watch(ctx, &healthpb.HealthCheckRequest{})
+				if err != nil {
+					return err
 				}
-				assert.DeepEqual(t, got, tt.want)
-			})
-		}
-		return nil
-	})
-	assert.NilError(t, err)
+				_, err = stream.Recv()
+				return err
+			},
+			want: grpcSpanContexts{
+				Handler: serverSpanContext,
+				Server:  serverSpanContext,
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			// arrange
+			recorder.Reset()
+			ctx := metadata.AppendToOutgoingContext(t.Context(), "traceparent", traceparent)
+
+			// act
+			err := tt.call(ctx, client)
+
+			// assert
+			assert.NilError(t, err)
+			started := recorder.Started()
+			assert.Equal(t, len(started), 1)
+			got := grpcSpanContexts{
+				Handler: <-server.spanContexts,
+				Server:  started[0].SpanContext(),
+			}
+			assert.DeepEqual(t, got, tt.want)
+		})
+	}
 }
 
 type grpcSpanContexts struct {
