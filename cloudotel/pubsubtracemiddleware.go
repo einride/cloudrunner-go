@@ -26,10 +26,11 @@ func NewPubsubTraceMiddleware() PubsubTraceMiddleware {
 }
 
 // HTTPServer is an HTTP middleware that extracts trace context from
-// Pub/Sub push message attributes into the request context. For pull
-// subscriptions, the google-cloud-go pubsub library handles this automatically
-// in its iterator. For push subscriptions, the message arrives as an HTTP POST
-// from GCP infrastructure, so we must extract the trace context ourselves.
+// Pub/Sub push message attributes into the request's traceparent header. For
+// pull subscriptions, the google-cloud-go pubsub library handles this
+// automatically in its iterator. For push subscriptions, the message arrives as
+// an HTTP POST from GCP infrastructure, so we must extract the trace context
+// ourselves.
 //
 // It uses pubsub.NewMessageCarrierFromPB to extract the googclient_traceparent
 // attribute — the same carrier the pull subscriber uses internally.
@@ -37,7 +38,9 @@ func NewPubsubTraceMiddleware() PubsubTraceMiddleware {
 // This middleware must run before otelhttp.NewHandler so that the span created
 // by otelhttp becomes a child of the publisher's trace. The extracted trace
 // context is injected as a W3C traceparent HTTP header so that otelhttp's
-// propagator picks it up.
+// propagator picks it up. It stays off the request context: otelhttp would
+// take the tracer provider of a span found there, and the extracted span's
+// is the no-op one.
 func (i *PubsubTraceMiddleware) HTTPServer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if i.EnablePubsubTracing {
@@ -45,7 +48,6 @@ func (i *PubsubTraceMiddleware) HTTPServer(next http.Handler) http.Handler {
 			// Inject the pubsub trace as a W3C traceparent header so that
 			// otelhttp's global propagator picks it up.
 			propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(r.Header))
-			r = r.WithContext(ctx)
 		}
 		next.ServeHTTP(w, r)
 	})
