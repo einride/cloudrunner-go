@@ -95,6 +95,22 @@ func TestJob(t *testing.T) {
 	})
 }
 
+func TestWorkerPool(t *testing.T) {
+	t.Run("from env", func(t *testing.T) {
+		const expected = "foo"
+		setEnv(t, "CLOUD_RUN_WORKER_POOL", expected)
+		actual, ok := WorkerPool()
+		assert.Assert(t, ok)
+		assert.Equal(t, expected, actual)
+	})
+
+	t.Run("undefined", func(t *testing.T) {
+		actual, ok := WorkerPool()
+		assert.Assert(t, !ok)
+		assert.Equal(t, "", actual)
+	})
+}
+
 func TestExecution(t *testing.T) {
 	t.Run("from env", func(t *testing.T) {
 		const expected = "foo"
