@@ -141,11 +141,11 @@ func TestNewHTTPServer_pubsubPushSpan(t *testing.T) {
 		Handler: handlerSpanContext,
 		Ended:   spanStubs(recorder.Ended()),
 	}
-	// BUG: want Handler: serverSpanContext, and Ended: one span stub
-	// {Name: "POST /pubsub", SpanContext: serverSpanContext, Parent: publisherSpanContext}.
 	want := pubsubPushSpans{
-		Handler: publisherSpanContext,
-		Ended:   []spanStub{},
+		Handler: serverSpanContext,
+		Ended: []spanStub{
+			{Name: "POST /pubsub", SpanContext: serverSpanContext, Parent: publisherSpanContext},
+		},
 	}
 	assert.DeepEqual(t, got, want)
 }

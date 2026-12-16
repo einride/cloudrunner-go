@@ -113,10 +113,10 @@ func TestPubsubTraceMiddleware_HTTPServer(t *testing.T) {
 		wantBodyPassedThrough bool
 	}{
 		{
-			name:                  "pubsub message extracts trace context and sets traceparent header",
+			name:                  "pubsub message sets traceparent header",
 			enablePubsubTracing:   true,
 			body:                  pubsubPayload,
-			wantTraceContext:      `{"traceparent":"00-161d8104e1e09a3e3a4d80129acbfe30-75a8fe4fee0c65b8-00"}`,
+			wantTraceContext:      "{}",
 			wantTraceparentHeader: "00-161d8104e1e09a3e3a4d80129acbfe30-75a8fe4fee0c65b8-00",
 		},
 		{
