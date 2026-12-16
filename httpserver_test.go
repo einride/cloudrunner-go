@@ -1,19 +1,24 @@
 package cloudrunner
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
+	"go.einride.tech/cloudrunner/cloudotel"
 	"go.einride.tech/cloudrunner/cloudserver"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"gotest.tools/v3/assert"
 )
 
@@ -73,6 +78,111 @@ func TestHTTPServerRoute(t *testing.T) {
 			assert.DeepEqual(t, tt.want, got)
 		})
 	}
+}
+
+// Not parallel: sets the global tracer provider and propagator.
+func TestNewHTTPServer_pubsubPushSpan(t *testing.T) {
+	// arrange
+	const payload = `{
+		"subscription": "projects/test-project/subscriptions/test-sub",
+		"message": {
+			"attributes": {
+				"googclient_traceparent": "00-161d8104e1e09a3e3a4d80129acbfe30-75a8fe4fee0c65b8-01"
+			},
+			"data": "ZGF0YQ==",
+			"messageId": "12345",
+			"publishTime": "2025-03-24T12:34:56Z"
+		}
+	}`
+	traceID := trace.TraceID{
+		0x16, 0x1d, 0x81, 0x04, 0xe1, 0xe0, 0x9a, 0x3e, 0x3a, 0x4d, 0x80, 0x12, 0x9a, 0xcb, 0xfe, 0x30,
+	}
+	publisherSpanContext := trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID:    traceID,
+		SpanID:     trace.SpanID{0x75, 0xa8, 0xfe, 0x4f, 0xee, 0x0c, 0x65, 0xb8},
+		TraceFlags: trace.FlagsSampled,
+		Remote:     true,
+	})
+	serverSpanContext := trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID:    traceID,
+		SpanID:     trace.SpanID{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08},
+		TraceFlags: trace.FlagsSampled,
+	})
+	recorder := tracetest.NewSpanRecorder()
+	tracerProvider := sdktrace.NewTracerProvider(
+		sdktrace.WithSpanProcessor(recorder),
+		sdktrace.WithIDGenerator(staticSpanIDGenerator{spanID: serverSpanContext.SpanID()}),
+	)
+	previousTracerProvider := otel.GetTracerProvider()
+	previousPropagator := otel.GetTextMapPropagator()
+	otel.SetTracerProvider(tracerProvider)
+	cloudotel.RegisterPropagator()
+	t.Cleanup(func() {
+		otel.SetTracerProvider(previousTracerProvider)
+		otel.SetTextMapPropagator(previousPropagator)
+		_ = tracerProvider.Shutdown(context.Background())
+	})
+	ctx := withRunContext(t.Context(), &runContext{
+		pubsubTraceMiddleware: cloudotel.PubsubTraceMiddleware{EnablePubsubTracing: true},
+	})
+	var handlerSpanContext trace.SpanContext
+	server := NewHTTPServer(ctx, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		handlerSpanContext = trace.SpanContextFromContext(r.Context())
+	}))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/pubsub", strings.NewReader(payload))
+	// An unrelated incoming trace, which the message's trace context replaces.
+	req.Header.Set("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01")
+
+	// act
+	server.Handler.ServeHTTP(httptest.NewRecorder(), req)
+
+	// assert
+	got := pubsubPushSpans{
+		Handler: handlerSpanContext,
+		Ended:   spanStubs(recorder.Ended()),
+	}
+	// BUG: want Handler: serverSpanContext, and Ended: one span stub
+	// {Name: "POST /pubsub", SpanContext: serverSpanContext, Parent: publisherSpanContext}.
+	want := pubsubPushSpans{
+		Handler: publisherSpanContext,
+		Ended:   []spanStub{},
+	}
+	assert.DeepEqual(t, got, want)
+}
+
+type staticSpanIDGenerator struct {
+	spanID trace.SpanID
+}
+
+func (g staticSpanIDGenerator) NewIDs(context.Context) (trace.TraceID, trace.SpanID) {
+	return trace.TraceID{0x01}, g.spanID
+}
+
+func (g staticSpanIDGenerator) NewSpanID(context.Context, trace.TraceID) trace.SpanID {
+	return g.spanID
+}
+
+type pubsubPushSpans struct {
+	Handler trace.SpanContext
+	Ended   []spanStub
+}
+
+type spanStub struct {
+	Name        string
+	SpanContext trace.SpanContext
+	Parent      trace.SpanContext
+}
+
+func spanStubs(spans []sdktrace.ReadOnlySpan) []spanStub {
+	stubs := make([]spanStub, 0, len(spans))
+	for _, span := range spans {
+		stubs = append(stubs, spanStub{
+			Name:        span.Name(),
+			SpanContext: span.SpanContext(),
+			Parent:      span.Parent(),
+		})
+	}
+	return stubs
 }
 
 func spanNames(spans []sdktrace.ReadOnlySpan) []string {
